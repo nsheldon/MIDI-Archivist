@@ -1,0 +1,24 @@
+{
+  "configurations" : [
+    {
+      "id" : "6E0B4C2A-5D0F-4B57-9C39-2F1B7C1D0A01",
+      "name" : "Default",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:MIDIExaminerCore",
+        "identifier" : "MIDIExaminerCoreTests",
+        "name" : "MIDIExaminerCoreTests"
+      }
+    }
+  ],
+  "version" : 1
+}

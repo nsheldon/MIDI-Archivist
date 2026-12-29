@@ -20,3 +20,11 @@ build/
 
 # Generated .app bundle (rebuild with: python3 create_app.py)
 *.app/
+
+# Xcode / Swift
+.build/
+DerivedData/
+xcuserdata/
+
+# macOS
+.DS_Store
