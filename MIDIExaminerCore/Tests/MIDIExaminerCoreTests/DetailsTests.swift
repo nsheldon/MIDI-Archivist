@@ -42,6 +42,15 @@ private func off(_ channel: Int, _ note: Int) -> MIDIEvent.Kind {
     @Test func singleLineJoinsLines() {
         #expect(" One\r\nTwo\n\nThree ".singleLine == "One Two Three")
     }
+
+    @Test func halfWidthKatakanaIsNotReadAsChinese() {
+        let title: [UInt8] = [0xC3, 0xDE, 0xCB, 0xDE, 0xD9, 0xCF, 0xDD, 0x20, 0xC9, 0x20, 0xB3, 0xC0]
+        #expect(MIDIText.decode(title) == "ﾃﾞﾋﾞﾙﾏﾝ ﾉ ｳﾀ")
+        // Real EUC, a copyright sign and DOS line art stay as they were.
+        #expect(MIDIText.decode([0xA4, 0xCF, 0xA4, 0xEB, 0xA4, 0xAB]) == "はるか")
+        #expect(MIDIText.decode([0xA9] + Array(" 1996".utf8)) == "© 1996")
+        #expect(!MIDIText.decode([0xC4, 0xC4, 0xC4, 0xC4]).contains("ﾄ"))
+    }
 }
 
 @Suite struct Measures {

@@ -21,6 +21,7 @@ public enum MIDIText {
     /// Shift-JIS needs two Japanese characters to count, because a European letter and the
     /// character after it can look like one.
     private static func japanese(_ bytes: [UInt8], skippingErrors: Bool) -> String? {
+        if let katakana = halfWidthKatakana(bytes) { return katakana }
         for (encoding, minimum) in [(shiftJIS, 2), (.japaneseEUC, 1)] {
             if let text = decodeMultibyte(bytes, encoding, skippingErrors: skippingErrors),
                text.unicodeScalars.lazy.filter(isJapanese).prefix(minimum).count == minimum {
@@ -28,6 +29,18 @@ public enum MIDIText {
             }
         }
         return nil
+    }
+
+    /// Text in half-width katakana, which is also valid EUC but reads there as random Chinese characters.
+    private static func halfWidthKatakana(_ bytes: [UInt8]) -> String? {
+        let special = bytes.filter { $0 >= 0x80 }
+        // Look for a word of three different letters, because these bytes are symbols and accents in other encodings.
+        guard special.allSatisfy({ 0xA1...0xDF ~= $0 }),
+              bytes.split(whereSeparator: { !(0xA6...0xDF ~= $0) }).contains(where: { Set($0).count >= 3 }),
+              // Real EUC text nearly always has kana, which start with these bytes.
+              decodeMultibyte(bytes, .japaneseEUC, skippingErrors: false)?.unicodeScalars
+                  .contains(where: { 0x3041...0x30FA ~= $0.value }) != true else { return nil }
+        return decodeMultibyte(bytes, shiftJIS, skippingErrors: false)
     }
 
     private static func dosLatin(_ bytes: [UInt8]) -> String? {
