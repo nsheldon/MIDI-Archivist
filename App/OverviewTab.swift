@@ -28,8 +28,8 @@ struct OverviewTab: View {
             }
             StandardSection(sounds: analysis.sounds)
             Section("Song") {
-                if let title = details.title { LabeledContent("Title", value: title) }
-                if let copyright = details.copyright { LabeledContent("Copyright", value: copyright) }
+                if let title = details.title { translated("Title", [title]) }
+                if let copyright = details.copyright { translated("Copyright", [copyright]) }
                 LabeledContent("Tempo", value: summary(details.tempos) { $0.tempoLabel } ?? "120 BPM (default)")
                 LabeledContent("Time signature", value: summary(details.timeSignatures) { $0.label } ?? "4/4 (default)")
                 if let key = summary(details.keySignatures, { $0.label }) { LabeledContent("Key", value: key) }
@@ -55,6 +55,27 @@ struct OverviewTab: View {
         guard let first = events.first else { return nil }
         let changes = zip(events, events.dropFirst()).count { $0.value != $1.value }
         return label(first.value) + (changes == 0 ? "" : ", \(changes) \(changes == 1 ? "change" : "changes")")
+    }
+}
+
+/// A row whose values can be in another language.
+@MainActor private func translated(_ label: String, _ values: [String]) -> some View {
+    LabeledContent(label) {
+        VStack(alignment: .trailing, spacing: 2) {
+            ForEach(values.indices, id: \.self) { TranslatedValue(text: values[$0]) }
+        }
+    }
+}
+
+private struct TranslatedValue: View {
+    let text: String
+    @Environment(Translator.self) private var translator
+
+    var body: some View {
+        Text(text)
+        if let translation = translator.translation(of: text), translation != text {
+            Text(translation).foregroundStyle(.primary)
+        }
     }
 }
 
@@ -107,9 +128,9 @@ private struct KaraokeSection: View {
     var body: some View {
         Section("Karaoke") {
             LabeledContent("Format", value: "Soft Karaoke" + (karaoke.version.map { " \($0)" } ?? ""))
-            row("Title", karaoke.titles)
+            if !karaoke.titles.isEmpty { translated("Title", karaoke.titles) }
             row("Language", karaoke.languages)
-            row("Information", karaoke.info)
+            if !karaoke.info.isEmpty { translated("Information", karaoke.info) }
             row("Keywords", karaoke.keywords)
             row("Warning", karaoke.warnings)
         }

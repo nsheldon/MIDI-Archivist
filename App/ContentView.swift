@@ -4,13 +4,22 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Bindable var library: FileLibrary
+    let player: Player
+    @Environment(Translator.self) private var translator
+    @Environment(\.openWindow) private var openWindow
     /// Kept here so that the same tab stays open while moving from file to file.
     @State private var tab = DetailTab.overview
 
     var body: some View {
         NavigationSplitView {
             List(library.visibleRows, selection: $library.selection) { row in
-                SidebarRow(row: row, state: library.states[row.id])
+                SidebarRow(row: row, state: library.states[row.id], isPlaying: player.state.isPlaying && player.song?.url == row.url)
+            }
+            .contextMenu(forSelectionType: FileLibrary.Row.ID.self) { ids in
+                Button("Play") { play(ids.first) }
+                    .disabled(ids.first.flatMap(library.file) == nil)
+            } primaryAction: { ids in
+                play(ids.first)
             }
             .safeAreaInset(edge: .top, spacing: 0) { FilterPanel(filter: $library.filter) }
             .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(library: library) }
@@ -36,7 +45,19 @@ struct ContentView: View {
         }
         .navigationTitle(library.selectedRow?.url.lastPathComponent ?? "MIDI File Examiner")
         .toolbar {
+            Button("Play", systemImage: "play.fill") { play(library.selectedRow?.id) }
+                .disabled(library.selectedFile == nil)
+                .help("Play this file on a MIDI device")
             Button("Open…", systemImage: "folder") { library.isImporterPresented = true }
+            if Translator.isAvailable {
+                @Bindable var translator = translator
+                Toggle("Translate", systemImage: "character.bubble", isOn: $translator.isOn)
+                    .help("Show titles and other text in your language")
+            }
+        }
+        .translates(with: translator)
+        .task(id: TranslationRequest(isOn: translator.isOn, file: library.selectedFile?.url)) {
+            if let file = library.selectedFile { await translator.translate(file.analysis) }
         }
         .fileImporter(isPresented: $library.isImporterPresented, allowedContentTypes: [.midi, .folder],
                       allowsMultipleSelection: true) { result in
@@ -54,5 +75,16 @@ struct ContentView: View {
         } message: {
             Text(library.notice ?? "")
         }
+    }
+
+    private struct TranslationRequest: Equatable {
+        let isOn: Bool
+        let file: URL?
+    }
+
+    private func play(_ id: FileLibrary.Row.ID?) {
+        guard let id, let file = library.file(id) else { return }
+        openWindow(id: "player")
+        player.play(file.url, file.analysis)
     }
 }

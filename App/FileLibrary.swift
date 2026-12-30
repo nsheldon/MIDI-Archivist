@@ -48,6 +48,14 @@ final class FileLibrary {
         return rows.first { $0.id == selection }
     }
 
+    /// The selected file, if it could be read.
+    var selectedFile: (url: URL, analysis: FileAnalysis)? { selectedRow.flatMap { file($0.id) } }
+
+    func file(_ id: Row.ID) -> (url: URL, analysis: FileAnalysis)? {
+        guard case .loaded(let loaded) = states[id], let row = rows.first(where: { $0.id == id }) else { return nil }
+        return (row.url, loaded.analysis)
+    }
+
     /// The files that match the filter, and the folders that contain them.
     var visibleRows: [Row] {
         if hiddenFiles.isEmpty { return rows }

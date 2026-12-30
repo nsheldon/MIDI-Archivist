@@ -1,7 +1,19 @@
 /// The song's words, in lines and verses.
 public struct Lyrics: Sendable, Equatable {
+    /// The part of the words that one event in the file holds.
+    public struct Syllable: Sendable, Equatable {
+        public var text: String
+        public var track: Int
+        public var tick: Int
+    }
+
+    public typealias Line = [Syllable]
+
+    /// Each verse is a list of lines.
+    public private(set) var verses: [[Line]] = []
+
     /// Each paragraph is a list of lines.
-    public private(set) var paragraphs: [[String]] = []
+    public var paragraphs: [[String]] { verses.map { $0.map { $0.map(\.text).joined() } } }
 
     public var text: String {
         paragraphs.map { $0.joined(separator: "\n") }.joined(separator: "\n\n")
@@ -9,15 +21,14 @@ public struct Lyrics: Sendable, Equatable {
 
     /// Returns nil if the file has no lyrics.
     init?(_ details: SongDetails, isKaraoke: Bool) {
-        let lyrics = details.lyrics.map(\.value)
-        if Self.hasBreaks(lyrics) {
-            assemble(lyrics)
-        } else if !lyrics.isEmpty || isKaraoke {
+        if Self.hasBreaks(details.lyrics.map(\.value)) {
+            assemble(details.lyrics)
+        } else if !details.lyrics.isEmpty || isKaraoke {
             // Karaoke files keep the words in text events, and their lyric events may lack line breaks.
             assemble(Self.karaokeSyllables(details))
         }
-        if paragraphs.isEmpty { groupByMeasure(details) }
-        if paragraphs.isEmpty { return nil }
+        if verses.isEmpty { groupByMeasure(details) }
+        if verses.isEmpty { return nil }
     }
 
     /// Karaoke files start a verse with "\" and a line with "/". Other files end a line with
@@ -27,62 +38,89 @@ public struct Lyrics: Sendable, Equatable {
     }
 
     /// Text from the tracks that have line breaks, so that credits in other tracks are left out.
-    private static func karaokeSyllables(_ details: SongDetails) -> [String] {
+    private static func karaokeSyllables(_ details: SongDetails) -> [Timed<String>] {
         let texts = details.texts.filter { $0.value.kind == .text }
         let tracks = Set(texts.filter { $0.value.text.hasPrefix("\\") || $0.value.text.hasPrefix("/") }.map(\.track))
-        return texts.filter { tracks.contains($0.track) && !$0.value.text.hasPrefix("@") }.map(\.value.text)
+        return texts.filter { tracks.contains($0.track) && !$0.value.text.hasPrefix("@") }
+            .map { Timed(track: $0.track, tick: $0.tick, value: $0.value.text) }
     }
 
-    private mutating func assemble(_ syllables: [String]) {
-        var line = "", lines: [String] = []
-        func trimmed(_ text: String) -> String { String(text.reversed().drop(while: \.isWhitespace).reversed()) }
+    private mutating func assemble(_ events: [Timed<String>]) {
+        var line: Line = [], lines: [Line] = []
+        func isBlank(_ line: Line) -> Bool { line.allSatisfy { $0.text.allSatisfy(\.isWhitespace) } }
         func endLine() {
-            if !line.allSatisfy(\.isWhitespace) { lines.append(trimmed(line)) }
-            line = ""
+            if !isBlank(line) { lines.append(Self.trimmingEnd(line)) }
+            line = []
         }
-        func endParagraph() {
+        func endVerse() {
             endLine()
-            if !lines.isEmpty { paragraphs.append(lines) }
+            if !lines.isEmpty { verses.append(lines) }
             lines = []
         }
-        for syllable in syllables {
-            var rest = Substring(syllable)
+        for event in events {
+            var rest = Substring(event.value)
             if rest.hasPrefix("\\") {
-                endParagraph()
+                endVerse()
                 rest.removeFirst()
             } else if rest.hasPrefix("/") {
                 endLine()
                 rest.removeFirst()
             }
+            var syllable = Syllable(text: "", track: event.track, tick: event.tick)
             for character in rest {
-                switch character {
-                // Many files end every line with a line feed, so only a second break ends the verse.
-                case _ where character.isNewline:
-                    if line.allSatisfy(\.isWhitespace) { endParagraph() } else { endLine() }
-                default: line.append(character)
+                if character.isNewline {
+                    if !syllable.text.isEmpty { line.append(syllable) }
+                    syllable.text = ""
+                    // Many files end every line with a line feed, so only a second break ends the verse.
+                    if isBlank(line) { endVerse() } else { endLine() }
+                } else {
+                    syllable.text.append(character)
                 }
             }
+            if !syllable.text.isEmpty { line.append(syllable) }
         }
-        endParagraph()
+        endVerse()
+    }
+
+    private static func trimmingEnd(_ line: Line) -> Line {
+        var line = line
+        while let last = line.last {
+            let text = String(last.text.reversed().drop(while: \.isWhitespace).reversed())
+            line[line.count - 1].text = text
+            if !text.isEmpty { break }
+            line.removeLast()
+        }
+        return line
     }
 
     /// Without line breaks, each measure becomes a line.
     private mutating func groupByMeasure(_ details: SongDetails) {
-        var lines: [String] = [], line = "", current: Int?
+        var lines: [Line] = [], line: Line = [], current: Int?
         for lyric in details.lyrics {
             let measure = details.measures?.position(at: lyric.tick).measure
             if measure != current {
                 lines.append(line)
-                (line, current) = ("", measure)
+                (line, current) = ([], measure)
             }
+            if lyric.value.isEmpty { continue }
             // A hyphen or underscore continues the word.
-            let joins = line.isEmpty || line.hasSuffix("-") || line.hasSuffix("_") || line.hasSuffix(" ")
-                || lyric.value.hasPrefix(" ")
-            line += (joins ? "" : " ") + lyric.value
+            if let last = line.last?.text, !last.hasSuffix("-"), !last.hasSuffix("_"), !last.hasSuffix(" "),
+               !lyric.value.hasPrefix(" ") {
+                line[line.count - 1].text += " "
+            }
+            line.append(Syllable(text: lyric.value, track: lyric.track, tick: lyric.tick))
         }
         lines.append(line)
-        lines = lines.map(\.singleLine).filter { !$0.isEmpty }
-        if !lines.isEmpty { paragraphs = [lines] }
+        lines = lines.map { line in
+            var line = Self.trimmingEnd(line)
+            while let first = line.first {
+                line[0].text = String(first.text.drop(while: \.isWhitespace))
+                if !line[0].text.isEmpty { break }
+                line.removeFirst()
+            }
+            return line
+        }.filter { !$0.isEmpty }
+        if !lines.isEmpty { verses = [lines] }
     }
 }
 

@@ -4,9 +4,11 @@ import SwiftUI
 struct SidebarRow: View {
     let row: FileLibrary.Row
     let state: FileLibrary.LoadState?
+    let isPlaying: Bool
 
     var body: some View {
         HStack(spacing: 4) {
+            if isPlaying { symbol("speaker.wave.2.fill", "Playing") }
             Text(row.url.lastPathComponent)
                 .fontWeight(row.isFolder ? .semibold : nil)
                 .foregroundStyle(row.isFolder ? .secondary : .primary)

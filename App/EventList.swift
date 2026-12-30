@@ -143,7 +143,7 @@ struct EventList: View {
 
     private func contents(idealWidth: CGFloat) -> some TableColumnContent<EventRow, Never> {
         TableColumn("Contents") { row in
-            Text(row.text.singleLine)
+            TranslatedText(row.text.singleLine)
                 .fontDesign(isMonospaced ? .monospaced : nil)
                 .lineLimit(1)
                 .truncationMode(.tail)

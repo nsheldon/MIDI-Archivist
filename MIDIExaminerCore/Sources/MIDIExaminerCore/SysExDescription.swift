@@ -167,7 +167,9 @@ public struct SysExDescription: Sendable, Equatable {
         let address = Array(address)
         return switch (address[0], address[1]) {
         case (0x10, 0): "Display Text" + quoted(values)
-        case (0x10, 1...): "Display Bitmap"
+        case (0x10, 0x20) where address[2] == 0: "Display Page = \(values.first.map { $0 == 0 ? "Level Bars" : "\($0)" } ?? "")"
+        case (0x10, 0x20): "Display Time" + (values.first.map { " = \((Double($0) * 0.48).formatted()) seconds" } ?? "")
+        case (0x10, 1...5): "Display Bitmap"
         default: nil
         }
     }

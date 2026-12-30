@@ -20,7 +20,7 @@ struct TracksTab: View {
             .map { Row(id: $0.offset, track: $0.element.0, counts: $0.element.1) }
         Table(rows) {
             TableColumn("Track") { Text("\($0.id)") }.width(40)
-            TableColumn("Name") { Text($0.track.name ?? "").help($0.track.name ?? "") }.width(min: 100, ideal: 180)
+            TableColumn("Name") { TranslatedText($0.track.name ?? "") }.width(min: 100, ideal: 300)
             TableColumn("Events") { CountText($0.track.eventCount) }.width(50)
             TableColumn("Notes") { CountText($0.counts.notes) }.width(50)
             TableColumn("Controls") { CountText($0.counts.controlChanges) }.width(55)
