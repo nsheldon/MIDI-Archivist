@@ -113,13 +113,13 @@ struct EventList: View {
                 Table(shownRows, selection: $selection) {
                     timeAndKind
                     TableColumn("Meaning") { Text($0.meaning).lineLimit(1).help($0.meaning) }
-                        .width(min: 150, ideal: 240)
-                    contents
+                        .width(min: 150, ideal: 300)
+                    contents(idealWidth: 100)
                 }
             } else {
                 Table(shownRows, selection: $selection) {
                     timeAndKind
-                    contents
+                    contents(idealWidth: 160)
                 }
             }
         }
@@ -141,14 +141,14 @@ struct EventList: View {
         TableColumn("Type", value: \.kind).width(min: 80, ideal: 110, max: 180)
     }
 
-    private var contents: some TableColumnContent<EventRow, Never> {
+    private func contents(idealWidth: CGFloat) -> some TableColumnContent<EventRow, Never> {
         TableColumn("Contents") { row in
             Text(row.text.singleLine)
                 .fontDesign(isMonospaced ? .monospaced : nil)
                 .lineLimit(1)
                 .truncationMode(.tail)
         }
-        .width(min: 100, ideal: 160)
+        .width(min: 100, ideal: idealWidth)
     }
 
     private var kinds: [String] { Set(rows.map(\.kind)).sorted() }

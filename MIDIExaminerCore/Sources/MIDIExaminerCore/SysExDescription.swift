@@ -116,6 +116,13 @@ public struct SysExDescription: Sendable, Equatable {
         default: break
         }
         if name == "GS Reset", values.first ?? 0 == 0 { return place + name }
+        if ["Patch Name", "Drum Map Name"].contains(name) { return place + name + quoted(values) }
+        if name == "Voice Reserve", values.count == 16 {
+            // The message has part 10 first. Show the parts in order.
+            let voices = values.enumerated().sorted { gsPart(block: $0.offset) < gsPart(block: $1.offset) }
+            return "\(place)\(name) by Part = \(voices.map { "\($0.element)" }.joined(separator: " "))"
+        }
+        if name == "Scale Tuning", values.count == 12 { return place + scaleTuning(values) }
         let labels: [String]? = switch name {
         case "Reverb Macro": ["Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning Delay"]
         case "Chorus Macro":
@@ -130,7 +137,24 @@ public struct SysExDescription: Sendable, Equatable {
         case "EQ On/Off", "EFX Assign": ["Off", "On"]
         default: nil
         }
-        return place + setting(name, values, labels: labels)
+        // A macro can be followed by its separate settings. Show only the main ones, to keep it short.
+        let details: [(index: Int, title: String)] = switch name {
+        case "Reverb Macro": [(3, "Level"), (4, "Time")]
+        case "Chorus Macro": [(2, "Level"), (6, "Depth")]
+        default: []
+        }
+        guard !details.isEmpty else { return place + setting(name, values, labels: labels) }
+        let all = Array(values)
+        return place + setting(name, values.prefix(1), labels: labels)
+            + details.filter { $0.index < all.count }.map { ", \($0.title) \(all[$0.index])" }.joined()
+    }
+
+    /// Offsets in cents for the 12 notes from C to B. Lists only the notes that are changed.
+    private static func scaleTuning(_ values: ArraySlice<UInt8>) -> String {
+        let notes = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+        let changes = zip(notes, values).filter { $1 != 64 }.map { "\($0) \(ParameterChange.signed(Int($1) - 64))" }
+        return changes.isEmpty ? "Scale Tuning = Equal Temperament"
+            : "Scale Tuning (cents) = \(changes.joined(separator: ", "))"
     }
 
     /// Block 0 is part 10, blocks 1-9 are parts 1-9, and the rest are parts 11-16.
@@ -206,6 +230,7 @@ public struct SysExDescription: Sendable, Equatable {
         if ["Master Key Shift", "Pitch Key Shift", "Transpose", "Note Shift"].contains(name) {
             return "\(name) = \(ParameterChange.signed(first - 64)) semitones"
         }
+        if name.hasPrefix("Scale Tuning ") { return "\(name) = \(ParameterChange.signed(first - 64)) cents" }
         return "\(name) = \(first)"
     }
 
