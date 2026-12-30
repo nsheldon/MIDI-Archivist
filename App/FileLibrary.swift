@@ -6,9 +6,8 @@ import Observation
 @MainActor @Observable
 final class FileLibrary {
     struct LoadedFile: Sendable {
-        let file: MIDIFile
-        let duration: Double
-        let sounds: SoundAnalysis
+        let analysis: FileAnalysis
+        let byteCount: Int64
     }
 
     enum LoadState: Sendable {
@@ -143,8 +142,9 @@ final class FileLibrary {
         let isScoped = url.startAccessingSecurityScopedResource()
         defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            let file = try MIDIFile(contentsOf: url)
-            return .loaded(LoadedFile(file: file, duration: file.duration, sounds: SoundAnalysis(file)))
+            let analysis = FileAnalysis(try MIDIFile(contentsOf: url))
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            return .loaded(LoadedFile(analysis: analysis, byteCount: Int64(size)))
         } catch {
             return .failed(error.localizedDescription)
         }

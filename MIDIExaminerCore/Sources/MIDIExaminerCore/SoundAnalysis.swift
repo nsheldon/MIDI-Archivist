@@ -17,16 +17,28 @@ public struct SoundAnalysis: Sendable, Equatable {
         public let sounds: [String]
     }
 
+    public struct BankValues: Sendable, Equatable {
+        public let channel: Int
+        public let msbs: [Int]
+        public let lsbs: [Int]
+    }
+
     public let standard: MIDIStandard?
     public let basis: Basis
     public let programs: [ProgramChange]
     public let requirement: Requirement?
+    /// The Bank Select values that each channel receives.
+    public let bankValues: [BankValues]
     /// CM-64 sound banks that a GS file uses: "PCM" or "LA".
     public let cm64Banks: [String]
 
     public init(_ file: MIDIFile) {
         var setup = SoundSetup(file)
         (standard, basis) = StandardDetector(setup: setup).detect()
+        bankValues = Dictionary(grouping: setup.bankSelects, by: \.channel).sorted { $0.key < $1.key }.map { channel, selects in
+            BankValues(channel: channel, msbs: selects.filter(\.isMSB).map(\.value).sorted(),
+                       lsbs: selects.filter { !$0.isMSB }.map(\.value).sorted())
+        }
 
         guard let standard else {
             programs = setup.programs
@@ -34,7 +46,7 @@ public struct SoundAnalysis: Sendable, Equatable {
             cm64Banks = []
             return
         }
-        if standard == .gm || standard == .gm2 { setup.addAssumedPrograms() }
+        setup.addAssumedPrograms()
         let programs = setup.programs.map { program in
             var program = program
             program.isDrums = setup.isDrums(program, standard: standard)

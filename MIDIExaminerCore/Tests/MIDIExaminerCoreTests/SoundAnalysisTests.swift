@@ -219,3 +219,14 @@ private func names(_ file: MIDIFile) -> [String?] { SoundAnalysis(file).programs
             == .init(device: "MU1000 (XG Level 3)", sounds: ["Natural Funk Kit"]))
     }
 }
+
+@Suite struct AssumedPrograms {
+    @Test(arguments: [(gmOn, "Standard Kit"), (gsReset, "STANDARD"), (xgOn, "Standard Kit")])
+    func channelsStartOnProgramZero(reset: MIDIEvent.Kind, kit: String) {
+        let programs = SoundAnalysis(file([reset, program(1, 5), note(1), note(10)])).programs
+        #expect(programs.map(\.channel) == [1, 10])
+        #expect(programs.last?.origin == .assumed)
+        #expect(programs.last?.isDrums == true)
+        #expect(programs.last?.name?.text == kit)
+    }
+}

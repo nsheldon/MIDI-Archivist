@@ -59,31 +59,8 @@ struct SoundSetup {
     private var drumSettings: [Part: [(tick: Int, isDrums: Bool)]] = [:]
 
     init(_ file: MIDIFile) {
-        struct TimedEvent {
-            var tick: Int
-            var track: Int
-            var port: Int
-            var kind: MIDIEvent.Kind
-        }
-        var events: [TimedEvent] = []
-        for (track, content) in file.tracks.enumerated() {
-            var tick = 0, port = 0
-            for event in content.events {
-                tick += event.delta
-                switch event.kind {
-                case .meta(.port(let number)): port = number
-                case .sysEx, .channel(_, .noteOn), .channel(_, .controlChange(0, _)),
-                     .channel(_, .controlChange(32, _)), .channel(_, .programChange):
-                    events.append(TimedEvent(tick: tick, track: track, port: port, kind: event.kind))
-                default: break
-                }
-            }
-        }
-        // The offset keeps events on the same tick in file order.
-        let sorted = events.enumerated().sorted { ($0.element.tick, $0.offset) < ($1.element.tick, $1.offset) }
-
         var banks: [Part: Bank] = [:]
-        for (order, event) in sorted.map(\.element).enumerated() {
+        for (order, event) in file.eventsInPlayingOrder().enumerated() {
             switch event.kind {
             case .sysEx(let data):
                 if let standard = SysExMessage(data).standard { standards.insert(standard) }
@@ -95,7 +72,7 @@ struct SoundSetup {
                 switch message {
                 case .noteOn(_, let velocity) where velocity > 0:
                     noteTicks[part, default: []].append(event.tick)
-                case .controlChange(let controller, let value):
+                case .controlChange(let controller, let value) where controller == 0 || controller == 32:
                     let isMSB = controller == 0
                     bankSelects.insert(BankSelect(channel: part.channel, isMSB: isMSB, value: value))
                     if isMSB { banks[part, default: Bank()].msb = value } else { banks[part, default: Bank()].lsb = value }
@@ -162,7 +139,7 @@ struct SoundSetup {
         }
     }
 
-    /// Adds program 0 for channels that play notes without choosing a sound.
+    /// Adds program 0 for channels that play notes without choosing a sound. Every standard starts there.
     mutating func addAssumedPrograms() {
         let parts = Set(programs.map(\.part))
         for (part, ticks) in noteTicks.sorted(by: { $0.key < $1.key }) where !parts.contains(part) {

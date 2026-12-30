@@ -29,9 +29,8 @@ extension MIDIFile {
 
         switch timing {
         case .smpte(let framesPerSecond, let ticksPerFrame):
-            // Tempo does not apply here. Code 29 means 30 fps drop-frame.
-            let rate = framesPerSecond == 29 ? 30_000.0 / 1_001.0 : Double(framesPerSecond)
-            let ticksPerSecond = rate * Double(ticksPerFrame)
+            // Tempo does not apply here.
+            let ticksPerSecond = Timing.smpteTicksPerSecond(framesPerSecond, ticksPerFrame)
             return ticksPerSecond > 0 ? Double(endTick) / ticksPerSecond : 0
 
         case .ticksPerQuarter(let ticksPerQuarter):
@@ -50,5 +49,12 @@ extension MIDIFile {
             }
             return seconds + Double(endTick - tick) * Double(tempo) / Double(ticksPerQuarter) / 1_000_000
         }
+    }
+}
+
+extension MIDIFile.Timing {
+    /// Code 29 means 30 fps drop-frame.
+    public static func smpteTicksPerSecond(_ framesPerSecond: Int, _ ticksPerFrame: Int) -> Double {
+        (framesPerSecond == 29 ? 30_000.0 / 1_001.0 : Double(framesPerSecond)) * Double(ticksPerFrame)
     }
 }
