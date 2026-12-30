@@ -122,6 +122,9 @@ public struct SysExDescription: Sendable, Equatable {
             let voices = values.enumerated().sorted { gsPart(block: $0.offset) < gsPart(block: $1.offset) }
             return "\(place)\(name) by Part = \(voices.map { "\($0.element)" }.joined(separator: " "))"
         }
+        if name == "EFX Type", values.count == 2, let effect = catalog.name(.insertionEffectGS, values) {
+            return "\(place)\(name) = \(effect)"
+        }
         if name == "Scale Tuning", values.count == 12 { return place + scaleTuning(values) }
         let labels: [String]? = switch name {
         case "Reverb Macro": ["Room 1", "Room 2", "Room 3", "Hall 1", "Hall 2", "Plate", "Delay", "Panning Delay"]
@@ -223,6 +226,11 @@ public struct SysExDescription: Sendable, Equatable {
 
     private static func setting(_ name: String, _ values: ArraySlice<UInt8>, labels: [String]? = nil) -> String {
         guard let first = values.first.map(Int.init) else { return name }
+        if name == "Master Tune", values.count == 4, values.allSatisfy({ $0 < 16 }) {
+            // One hex digit per byte, in steps of 0.1 cent from 400.
+            let tuning = values.reduce(0) { $0 << 4 | Int($1) }
+            return "\(name) = \(ParameterChange.cents(Double(tuning - 0x400) / 10))"
+        }
         if values.count > 4 { return "\(name) (\(values.count) bytes)" }
         if values.count > 1 { return "\(name) = \(values.map(String.init).joined(separator: ", "))" }
         if let labels, labels.indices.contains(first) { return "\(name) = \(labels[first])" }

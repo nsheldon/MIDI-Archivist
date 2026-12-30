@@ -147,8 +147,7 @@ extension ParameterChange {
         case 0:
             return "\(high) semitone\(high == 1 ? "" : "s")" + (low ?? 0 == 0 ? "" : " and \(low!) cents")
         case 1:
-            let cents = Double(Int(high) << 7 + Int(low ?? 0) - 8192) * 100 / 8192
-            return "\(cents > 0 ? "+" : "")\(cents.formatted(.number.precision(.fractionLength(0...1)))) cents"
+            return Self.cents(Double(Int(high) << 7 + Int(low ?? 0) - 8192) * 100 / 8192)
         case 2: return "\(Self.signed(Int(high) - 64)) semitones"
         case 6: return high == 0 ? "Off" : "\(high) member channel\(high == 1 ? "" : "s")"
         default: return nil
@@ -156,6 +155,10 @@ extension ParameterChange {
     }
 
     static func signed(_ value: Int) -> String { value > 0 ? "+\(value)" : "\(value)" }
+
+    static func cents(_ value: Double) -> String {
+        "\(value > 0 ? "+" : "")\(value.formatted(.number.precision(.fractionLength(0...1)))) cents"
+    }
 
     private static func pan(_ value: UInt8) -> String {
         switch value {

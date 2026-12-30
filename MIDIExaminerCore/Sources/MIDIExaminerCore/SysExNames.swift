@@ -1595,5 +1595,70 @@ nrpn-xg	16 **	Drum Envelope Attack
 nrpn-xg	17 **	Drum Envelope Decay
 nrpn-xg	19 **	Drum Fine Pitch
 nrpn-xg	1F **	Drum Variation Send Level
+gs-efx	00 00	Thru
+gs-efx	01 00	Stereo EQ
+gs-efx	01 01	Spectrum
+gs-efx	01 02	Enhancer
+gs-efx	01 03	Humanizer
+gs-efx	01 10	Overdrive
+gs-efx	01 11	Distortion
+gs-efx	01 20	Phaser
+gs-efx	01 21	Auto Wah
+gs-efx	01 22	Rotary
+gs-efx	01 23	Stereo Flanger
+gs-efx	01 24	Step Flanger
+gs-efx	01 25	Tremolo
+gs-efx	01 26	Auto Pan
+gs-efx	01 30	Compressor
+gs-efx	01 31	Limiter
+gs-efx	01 40	Hexa Chorus
+gs-efx	01 41	Tremolo Chorus
+gs-efx	01 42	Stereo Chorus
+gs-efx	01 43	Space D
+gs-efx	01 44	3D Chorus
+gs-efx	01 50	Stereo Delay
+gs-efx	01 51	Modulation Delay
+gs-efx	01 52	3 Tap Delay
+gs-efx	01 53	4 Tap Delay
+gs-efx	01 54	Time Control Delay
+gs-efx	01 55	Reverb
+gs-efx	01 56	Gate Reverb
+gs-efx	01 57	3D Delay
+gs-efx	01 60	2-Voice Pitch Shifter
+gs-efx	01 61	Feedback Pitch Shifter
+gs-efx	01 70	3D Auto
+gs-efx	01 71	3D Manual
+gs-efx	01 72	Lo-Fi 1
+gs-efx	01 73	Lo-Fi 2
+gs-efx	02 00	Overdrive → Chorus
+gs-efx	02 01	Overdrive → Flanger
+gs-efx	02 02	Overdrive → Delay
+gs-efx	02 03	Distortion → Chorus
+gs-efx	02 04	Distortion → Flanger
+gs-efx	02 05	Distortion → Delay
+gs-efx	02 06	Enhancer → Chorus
+gs-efx	02 07	Enhancer → Flanger
+gs-efx	02 08	Enhancer → Delay
+gs-efx	02 09	Chorus → Delay
+gs-efx	02 0A	Flanger → Delay
+gs-efx	02 0B	Chorus → Flanger
+gs-efx	03 00	Rotary Multi
+gs-efx	04 00	Guitar Multi 1
+gs-efx	04 01	Guitar Multi 2
+gs-efx	04 02	Guitar Multi 3
+gs-efx	04 03	Clean Guitar Multi 1
+gs-efx	04 04	Clean Guitar Multi 2
+gs-efx	04 05	Bass Multi
+gs-efx	04 06	Rhodes Multi
+gs-efx	05 00	Keyboard Multi
+gs-efx	11 00	Chorus/Delay
+gs-efx	11 01	Flanger/Delay
+gs-efx	11 02	Chorus/Flanger
+gs-efx	11 03	Overdrive/Distortion 1, 2
+gs-efx	11 04	Overdrive/Distortion, Rotary
+gs-efx	11 05	Overdrive/Distortion, Phaser
+gs-efx	11 06	Overdrive/Distortion, Auto Wah
+gs-efx	11 07	Phaser, Rotary
+gs-efx	11 08	Phaser, Auto Wah
 """
 }

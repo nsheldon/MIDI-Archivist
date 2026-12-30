@@ -5,6 +5,7 @@ struct SysExCatalog: Sendable {
     enum Kind: String, CaseIterable, Sendable {
         case maker, model, universal, gs, xg, rpn
         case nrpnGS = "nrpn-gs", nrpnXG = "nrpn-xg"
+        case insertionEffectGS = "gs-efx"
     }
 
     private struct Entry: Sendable {
