@@ -40,7 +40,7 @@ struct FileDetailView: View {
             }
         case .sysEx: EventList(rows: EventRow.sysEx(analysis.details), empty: "No SysEx Messages", isMonospaced: true)
         case .statistics: StatisticsTab(statistics: analysis.statistics, sounds: analysis.sounds,
-                                        timing: analysis.file.timing)
+                                        timing: analysis.timing)
         }
     }
 }

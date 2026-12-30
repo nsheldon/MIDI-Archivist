@@ -65,9 +65,3 @@ struct StandardBadge: View {
         }
     }
 }
-
-extension SoundAnalysis.Basis {
-    var isAssumed: Bool {
-        if case .assumed = self { true } else { false }
-    }
-}

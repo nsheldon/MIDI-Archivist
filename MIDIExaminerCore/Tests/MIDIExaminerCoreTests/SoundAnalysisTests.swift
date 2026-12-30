@@ -203,8 +203,8 @@ private func names(_ file: MIDIFile) -> [String?] { SoundAnalysis(file).programs
     }
 
     @Test func soundCanvas() {
-        #expect(requirement(gsReset, program(1, 0)) == .init(device: "SC-55", sounds: []))
-        #expect(requirement(gsReset, program(10, 61)) == .init(device: "SC-8850", sounds: ["VOICE"]))
+        #expect(requirement(gsReset, program(1, 0)) == .init(module: .soundCanvas(.sc55), sounds: []))
+        #expect(requirement(gsReset, program(10, 61)) == .init(module: .soundCanvas(.sc8850), sounds: ["VOICE"]))
         #expect(SoundAnalysis(file([gsReset, msb(1, 127), program(1, 0)])).cm64Banks == ["LA"])
         #expect(requirement(gmOn, program(1, 0)) == nil)
     }
@@ -214,9 +214,9 @@ private func names(_ file: MIDIFile) -> [String?] { SoundAnalysis(file).programs
         #expect(requirement(xgOn, lsb(1, 64), program(1, 50))?.device == "MU50 (XG Level 1)")
         #expect(requirement(xgOn, msb(1, 48), program(1, 0))?.device == "MU100 (XG Level 2)")
         #expect(requirement(xgOn, lsb(1, 65), program(1, 42))
-            == .init(device: "MU128 (XG Level 3)", sounds: ["Hrd Vcs"]))
+            == .init(module: .xg(.mu128), sounds: ["Hrd Vcs"]))
         #expect(requirement(xgOn, msb(10, 127), program(10, 57))
-            == .init(device: "MU1000 (XG Level 3)", sounds: ["Natural Funk Kit"]))
+            == .init(module: .xg(.mu1000), sounds: ["Natural Funk Kit"]))
     }
 }
 

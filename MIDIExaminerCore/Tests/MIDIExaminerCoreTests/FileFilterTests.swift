@@ -1,0 +1,159 @@
+import Testing
+@testable import MIDIExaminerCore
+
+private func analysis(_ kinds: [MIDIEvent.Kind], format: Int = 1,
+                      timing: MIDIFile.Timing = .ticksPerQuarter(480)) -> FileAnalysis {
+    let events = kinds.map { MIDIEvent(delta: 0, kind: $0) } + [MIDIEvent(delta: 1920, kind: .meta(.endOfTrack))]
+    return FileAnalysis(MIDIFile(format: format, timing: timing, tracks: [MIDITrack(events: events)], repairs: []))
+}
+
+private func text(_ kind: MetaEvent.TextKind, _ string: String) -> MIDIEvent.Kind { .meta(.text(kind, Array(string.utf8))) }
+private func program(_ channel: Int, _ number: Int) -> MIDIEvent.Kind { .channel(channel - 1, .programChange(number)) }
+private func control(_ channel: Int, _ controller: Int, _ value: Int) -> MIDIEvent.Kind {
+    .channel(channel - 1, .controlChange(controller: controller, value: value))
+}
+private func note(_ number: Int, _ velocity: Int = 100) -> MIDIEvent.Kind { .channel(0, .noteOn(note: number, velocity: velocity)) }
+
+private let gmOn = MIDIEvent.Kind.sysEx([0x7E, 0x7F, 0x09, 0x01])
+private let gsReset = MIDIEvent.Kind.sysEx([0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41])
+private let xgOn = MIDIEvent.Kind.sysEx([0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00])
+
+private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> Void) -> Bool {
+    var filter = FileFilter()
+    change(&filter)
+    return filter.matches(analysis)
+}
+
+@Suite struct FileFilterTests {
+    private let gm = analysis([gmOn, program(1, 5), note(60)])
+    private let gs = analysis([gsReset, program(1, 5), note(60)])
+    private let xg = analysis([xgOn, program(1, 5), note(60)])
+    private let assumed = analysis([program(1, 5), note(60)])
+    private let unknown = analysis([])
+
+    @Test func emptyFilterMatchesEverything() {
+        for file in [gm, gs, xg, assumed, unknown] { #expect(FileFilter().matches(file)) }
+        #expect(!FileFilter().isActive)
+    }
+
+    @Test func standards() {
+        #expect([gm, gs, xg, assumed, unknown].map { file in matches(file) { $0.standards = [.gm, .unknown] } }
+                == [true, false, false, true, true])
+        #expect([gm, gs, xg, assumed, unknown].map { file in matches(file) { $0.assumedStandard = .required } }
+                == [false, false, false, true, false])
+        #expect([gm, gs, xg, assumed, unknown].map { file in matches(file) { $0.assumedStandard = .excluded } }
+                == [true, true, true, false, true])
+    }
+
+    @Test func karaokeAndWarnings() {
+        let karaoke = analysis([text(.text, "@KMIDI KARAOKE FILE")])
+        let damaged = analysis([.meta(.timeSignature(TimeSignature(numerator: 4, denominator: 4, clocksPerClick: 24,
+                                                                  notated32ndsPerQuarter: 0)))])
+        #expect(matches(karaoke) { $0.karaoke = .required })
+        #expect(!matches(karaoke) { $0.karaoke = .excluded })
+        #expect(!matches(gm) { $0.karaoke = .required })
+        #expect(matches(damaged) { $0.warnings = .required })
+        #expect(!matches(damaged) { $0.warnings = .excluded })
+    }
+
+    @Test func modulesOnlyLimitTheirOwnStandard() {
+        // Only the SC-8850 has this drum kit.
+        let sc8850 = analysis([gsReset, program(10, 61)])
+        #expect(matches(gs) { $0.soundCanvases = [.sc55] })
+        #expect(!matches(sc8850) { $0.soundCanvases = [.sc55] })
+        #expect(matches(sc8850) { $0.soundCanvases = [.sc55, .sc8850] })
+        #expect(!matches(gm) { $0.soundCanvases = [.sc55] })
+        #expect(matches(gm) { $0.standards = [.gm, .gs]; $0.soundCanvases = [.sc55] })
+        #expect(matches(xg) { $0.soundCanvases = [.sc55]; $0.xgLevels = [1] })
+        #expect(!matches(xg) { $0.xgLevels = [2, 3] })
+    }
+
+    @Test func modulesAndStandardsStayInStep() {
+        var filter = FileFilter()
+        filter.soundCanvases = [.sc88]
+        filter.xgLevels = [2]
+        #expect(filter.standards == [.gs, .xg])
+        filter.standards.remove(.gs)
+        #expect(filter.soundCanvases.isEmpty)
+        #expect(filter.xgLevels == [2])
+        #expect(filter.hasAdvancedRules)
+        filter.standards = []
+        #expect(!filter.isActive)
+    }
+
+    @Test func fileProperties() {
+        // One 4/4 measure at 120 BPM lasts 2 seconds.
+        #expect(matches(gm) { $0.duration.minimum = 2; $0.duration.maximum = 2 })
+        #expect(!matches(gm) { $0.duration.minimum = 2.1 })
+        #expect(!matches(gm) { $0.duration.maximum = 1.9 })
+        #expect(matches(gm) { $0.formats = [0, 1] })
+        #expect(!matches(gm) { $0.formats = [0] })
+        #expect(!matches(gm) { $0.trackCount.minimum = 2 })
+        #expect(matches(gm) { $0.usesSMPTETiming = false })
+        #expect(!matches(gm) { $0.usesSMPTETiming = true })
+        #expect(matches(analysis([], timing: .smpte(framesPerSecond: 25, ticksPerFrame: 40))) { $0.usesSMPTETiming = true })
+    }
+
+    @Test func notesAndVelocities() {
+        let file = analysis([note(48, 20), note(72, 90)])
+        #expect(matches(file) { $0.pitch.minimum = 48; $0.pitch.maximum = 72 })
+        #expect(!matches(file) { $0.pitch.minimum = 49 })
+        #expect(!matches(file) { $0.pitch.maximum = 71 })
+        #expect(!matches(file) { $0.velocity.minimum = 21 })
+        #expect(matches(file) { $0.peakPolyphony.minimum = 2 })
+        #expect(!matches(file) { $0.peakPolyphony.maximum = 1 })
+        // A file without notes has no range to compare.
+        #expect(!matches(unknown) { $0.pitch.minimum = 0 })
+    }
+
+    @Test func timing() {
+        let file = analysis([
+            .meta(.tempo(microsecondsPerQuarter: 600_000)), .meta(.tempo(microsecondsPerQuarter: 400_000)),
+            .meta(.keySignature(KeySignature(sharps: 0, isMinor: true)!)), .meta(.keySignature(.cMajor)),
+            .meta(.timeSignature(TimeSignature(numerator: 6, denominator: 8, clocksPerClick: 24, notated32ndsPerQuarter: 8))),
+        ])
+        #expect(matches(file) { $0.tempo.minimum = 140 })
+        #expect(!matches(file) { $0.tempo.minimum = 151 })
+        #expect(!matches(file) { $0.tempo.maximum = 99 })
+        // Files without a tempo play at 120 BPM.
+        #expect(matches(gm) { $0.tempo.minimum = 120; $0.tempo.maximum = 120 })
+        #expect(matches(file) { $0.keys = ["Am"] } && matches(file) { $0.keys = ["C", "G"] })
+        #expect(!matches(file) { $0.keys = ["G"] })
+        #expect(matches(file) { $0.timeSignature = FileFilter.meter("6/8") })
+        #expect(!matches(file) { $0.timeSignature = FileFilter.meter("3/4") })
+    }
+
+    @Test func events() {
+        let file = analysis([control(1, 7, 100), control(2, 10, 64), .channel(0, .channelAftertouch(5))])
+        #expect(matches(file) { $0.controllers = [7, 10] })
+        #expect(!matches(file) { $0.controllers = [7, 11] })
+        #expect(matches(file) { $0.aftertouch = .required; $0.polyAftertouch = .excluded })
+        #expect(!matches(file) { $0.polyAftertouch = .required })
+        #expect(matches(gs) { $0.sysEx = [0xF0, 0x41, 0x10, 0x42] })
+        #expect(matches(gs) { $0.sysEx = [0x41, 0xF7] })
+        // Bytes must line up: this is part of "41 10 42" shifted by half a byte.
+        #expect(!matches(gs) { $0.sysEx = [0x11, 0x04] })
+    }
+
+    @Test func textSearch() {
+        let file = analysis([text(.trackName, "Lead Guitar"), text(.lyric, "Hel"), text(.lyric, "lo\r"), program(1, 0), gmOn])
+        #expect(matches(file) { $0.text = " lead GUITAR " })
+        #expect(matches(file) { $0.text = "hello" })
+        #expect(matches(file) { $0.text = "grand piano" })
+        #expect(!matches(file) { $0.text = "bass" })
+    }
+
+    @Test func readsTypedValues() {
+        #expect(["C4", "60", "D#3", "Bb2", "Cb4", "C-1", "G9"].map(FileFilter.note) == [60, 60, 51, 46, 59, 0, 127])
+        #expect(["128", "-1", "H4", "C", "G#9", "Cb-1", ""].allSatisfy { FileFilter.note($0) == nil })
+        #expect(["90", "1:30", "1:30:00", "0:02.5"].map(FileFilter.duration) == [90, 90, 5400, 2.5])
+        #expect(["", ":", "1:", "-5", "a", "1:2:3:4", "nan", "inf"].allSatisfy { FileFilter.duration($0) == nil })
+        #expect(FileFilter.meter("12/8") == .init(numerator: 12, denominator: 8))
+        #expect(["4", "4/3", "0/4", "4/4/4", "256/4"].allSatisfy { FileFilter.meter($0) == nil })
+        #expect(FileFilter.controllers("7, 10 64") == [7, 10, 64])
+        #expect(["", "7, x", "128"].allSatisfy { FileFilter.controllers($0) == nil })
+        #expect(FileFilter.bytes("41 10 42") == [0x41, 0x10, 0x42])
+        #expect(FileFilter.bytes("f041") == [0xF0, 0x41])
+        #expect(["", "4", "4g", "4 1 0"].allSatisfy { FileFilter.bytes($0) == nil })
+    }
+}

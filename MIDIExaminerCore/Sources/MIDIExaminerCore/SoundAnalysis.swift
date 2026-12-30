@@ -8,13 +8,28 @@ public struct SoundAnalysis: Sendable, Equatable {
         /// There was no reset SysEx, so the standard was worked out from other events.
         case assumed(reason: String)
         case unknown(reason: String)
+
+        public var isAssumed: Bool {
+            if case .assumed = self { true } else { false }
+        }
     }
 
     /// The oldest module that has every sound in the file.
     public struct Requirement: Sendable, Equatable {
-        public let device: String
+        public enum Module: Sendable, Equatable {
+            case soundCanvas(SoundCanvas), xg(XGModule)
+        }
+
+        public let module: Module
         /// The sounds that rule out older modules, in alphabetical order.
         public let sounds: [String]
+
+        public var device: String {
+            switch module {
+            case .soundCanvas(let module): module.name
+            case .xg(let module): "\(module.rawValue) (XG Level \(module.level))"
+            }
+        }
     }
 
     public struct BankValues: Sendable, Equatable {
@@ -69,7 +84,7 @@ public struct SoundAnalysis: Sendable, Equatable {
             PatchCatalog.shared.soundCanvas(for: $0.program, msb: $0.bank.msb, isDrumKit: $0.isDrums)
         }
         let needed = sounds.map(\.0).max() ?? .sc55
-        return Requirement(device: needed.name,
+        return Requirement(module: .soundCanvas(needed),
                            sounds: needed == .sc55 ? [] : Set(sounds.filter { $0.0 == needed }.map(\.name)).sorted())
     }
 
@@ -78,7 +93,7 @@ public struct SoundAnalysis: Sendable, Equatable {
             PatchCatalog.shared.xgModule(for: $0.program, bank: $0.bank, isDrumKit: $0.isDrums)
         }
         let needed = sounds.map(\.0).max() ?? .mu50
-        return Requirement(device: "\(needed.rawValue) (XG Level \(needed.level))",
+        return Requirement(module: .xg(needed),
                            sounds: needed == .mu50 ? [] : Set(sounds.filter { $0.0 == needed }.map(\.name)).sorted())
     }
 }

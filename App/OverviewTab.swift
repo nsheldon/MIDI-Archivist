@@ -24,7 +24,7 @@ struct OverviewTab: View {
                 LabeledContent("Tracks", value: details.tracks.count.formatted())
                 LabeledContent("Length", value: Duration.seconds(analysis.duration)
                     .formatted(.time(pattern: .minuteSecond(padMinuteToLength: 1, fractionalSecondsLength: 2))))
-                LabeledContent("Resolution", value: analysis.file.timing.label)
+                LabeledContent("Resolution", value: analysis.timing.label)
             }
             StandardSection(sounds: analysis.sounds)
             Section("Song") {
@@ -42,11 +42,11 @@ struct OverviewTab: View {
     }
 
     private var formatName: String {
-        switch analysis.file.format {
+        switch analysis.format {
         case 0: "Type 0 (single track)"
         case 1: "Type 1 (multiple tracks)"
         case 2: "Type 2 (multiple songs)"
-        default: "Unknown (\(analysis.file.format))"
+        default: "Unknown (\(analysis.format))"
         }
     }
 

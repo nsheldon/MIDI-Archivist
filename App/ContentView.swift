@@ -9,10 +9,12 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
-            List(library.rows, selection: $library.selection) { row in
+            List(library.visibleRows, selection: $library.selection) { row in
                 SidebarRow(row: row, state: library.states[row.id])
             }
-            .navigationSplitViewColumnWidth(min: 200, ideal: 260)
+            .safeAreaInset(edge: .top, spacing: 0) { FilterPanel(filter: $library.filter) }
+            .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(library: library) }
+            .navigationSplitViewColumnWidth(min: 270, ideal: 290)
         } detail: {
             if let row = library.selectedRow {
                 switch library.states[row.id] {
@@ -27,7 +29,9 @@ struct ContentView: View {
                 }
             } else {
                 ContentUnavailableView("No File Selected", systemImage: "pianokeys",
-                                       description: Text("Open a MIDI file or a folder, or drag one here."))
+                                       description: Text(library.rows.isEmpty
+                                                         ? "Open a MIDI file or a folder, or drag one here."
+                                                         : "Choose a file in the list."))
             }
         }
         .navigationTitle(library.selectedRow?.url.lastPathComponent ?? "MIDI File Examiner")

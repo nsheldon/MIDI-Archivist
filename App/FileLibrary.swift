@@ -26,6 +26,11 @@ final class FileLibrary {
     private(set) var rows: [Row] = []
     /// Results by row. A row without one is still loading.
     private(set) var states: [Row.ID: LoadState] = [:]
+    var filter = FileFilter() {
+        didSet { if filter != oldValue { hiddenFiles = Set(rows.map(\.id).filter(isHidden)) } }
+    }
+    /// Files that the filter leaves out.
+    private var hiddenFiles: Set<Row.ID> = []
     var selection: Row.ID?
     var isImporterPresented = false
     /// Something to tell the user about the last folder that was opened.
@@ -37,8 +42,38 @@ final class FileLibrary {
     private var generation = 0
     private var loadTask: Task<Void, Never>?
 
+    /// The selected file, unless the filter hides it.
     var selectedRow: Row? {
-        rows.first { $0.id == selection }
+        guard let selection, !hiddenFiles.contains(selection) else { return nil }
+        return rows.first { $0.id == selection }
+    }
+
+    /// The files that match the filter, and the folders that contain them.
+    var visibleRows: [Row] {
+        if hiddenFiles.isEmpty { return rows }
+        var visible: [Row] = []
+        // Folders that are shown only if a file inside them is.
+        var folders: [Row] = []
+        for row in rows {
+            folders.removeAll { $0.depth >= row.depth }
+            if row.isFolder {
+                folders.append(row)
+            } else if !hiddenFiles.contains(row.id) {
+                visible += folders + [row]
+                folders = []
+            }
+        }
+        return visible
+    }
+
+    var fileCount: Int { rows.count { !$0.isFolder } }
+    var visibleFileCount: Int { fileCount - hiddenFiles.count }
+    var isLoading: Bool { states.count < fileCount }
+
+    /// Files that are still loading or can't be opened always stay visible.
+    private func isHidden(_ id: Row.ID) -> Bool {
+        guard case .loaded(let file) = states[id] else { return false }
+        return !filter.matches(file.analysis)
     }
 
     static func canOpen(_ url: URL) -> Bool {
@@ -104,12 +139,13 @@ final class FileLibrary {
         if !notices.isEmpty { notice = notices.joined(separator: "\n") }
     }
 
-    private func removeAll() {
+    func removeAll() {
         generation += 1
         loadTask?.cancel()
         loadTask = nil
         rows = []
         states = [:]
+        hiddenFiles = []
         selection = nil
         openFolders.forEach { $0.stopAccessingSecurityScopedResource() }
         openFolders = []
@@ -128,13 +164,28 @@ final class FileLibrary {
                     group.addTask { (row.id, Self.read(row.url)) }
                 }
                 for _ in 0..<ProcessInfo.processInfo.activeProcessorCount { addNext() }
+                // Redrawing a long list for every file is slow, so add results in batches.
+                var finished: [Row.ID: LoadState] = [:]
+                var lastUpdate = ContinuousClock.now
                 for await (id, state) in group {
                     guard current == generation else { return }
-                    states[id] = state
+                    finished[id] = state
                     addNext()
+                    if lastUpdate.duration(to: .now) > .milliseconds(200) {
+                        add(finished)
+                        finished = [:]
+                        lastUpdate = .now
+                    }
                 }
+                if current == generation { add(finished) }
             }
         }
+    }
+
+    private func add(_ results: [Row.ID: LoadState]) {
+        states.merge(results) { _, new in new }
+        let hidden = results.keys.filter(isHidden)
+        if !hidden.isEmpty { hiddenFiles.formUnion(hidden) }
     }
 
     private nonisolated static func read(_ url: URL) -> LoadState {

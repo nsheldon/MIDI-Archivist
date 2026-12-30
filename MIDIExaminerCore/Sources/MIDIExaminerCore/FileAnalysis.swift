@@ -1,4 +1,4 @@
-/// Everything the app shows about a file.
+/// Everything the app shows about a file. It doesn't keep the file's events, which take a lot of memory.
 public struct FileAnalysis: Sendable {
     public enum Warning: Sendable, Hashable {
         case repaired(MIDIFile.Repair)
@@ -8,7 +8,8 @@ public struct FileAnalysis: Sendable {
         case invalidTimeSignature
     }
 
-    public let file: MIDIFile
+    public let format: Int
+    public let timing: MIDIFile.Timing
     /// In seconds.
     public let duration: Double
     public let details: SongDetails
@@ -19,7 +20,8 @@ public struct FileAnalysis: Sendable {
     public let warnings: [Warning]
 
     public init(_ file: MIDIFile) {
-        self.file = file
+        format = file.format
+        timing = file.timing
         duration = file.duration
         details = SongDetails(file)
         sounds = SoundAnalysis(file)
