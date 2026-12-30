@@ -1,3 +1,6 @@
+extension PatchCatalog {
+    /// Kept in the code instead of a resource file so that the app can never be built without it.
+    static let namesTable = """
 # Patch and drum kit names, checked against the manufacturers' printed lists.
 # GM2: Roland SC-8850 and Yamaha MU1000/2000 GM2 lists. Both use their own
 #      abbreviated names, so the longer names here follow the published GM2 list.
@@ -4623,3 +4626,5 @@ XG	kit	127	0	65	Amber Kit	MU100
 XG	kit	127	0	66	Coffin Kit	MU100
 XG	kit	127	0	126	Standard Kit (MU100 Native)	MU100
 XG	kit	127	0	127	Standard Kit (MU Basic)	MU50
+"""
+}

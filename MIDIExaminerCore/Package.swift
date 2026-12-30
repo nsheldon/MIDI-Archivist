@@ -8,7 +8,7 @@ let package = Package(
         .library(name: "MIDIExaminerCore", targets: ["MIDIExaminerCore"]),
     ],
     targets: [
-        .target(name: "MIDIExaminerCore", resources: [.process("Resources")]),
+        .target(name: "MIDIExaminerCore"),
         .testTarget(name: "MIDIExaminerCoreTests", dependencies: ["MIDIExaminerCore"]),
     ]
 )

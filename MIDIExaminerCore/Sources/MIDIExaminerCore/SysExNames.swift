@@ -1,3 +1,6 @@
+extension SysExCatalog {
+    /// Kept in the code instead of a resource file so that the app can never be built without it.
+    static let namesTable = """
 # Names for SysEx messages and registered parameters. * matches any hex digit.
 # Makers and universal messages: MIDI Association. GS: Roland SC-8850 and SC-55 manuals. XG: Yamaha MU1000/MU2000 data list.
 maker	01	Sequential Circuits
@@ -1592,3 +1595,5 @@ nrpn-xg	16 **	Drum Envelope Attack
 nrpn-xg	17 **	Drum Envelope Decay
 nrpn-xg	19 **	Drum Fine Pitch
 nrpn-xg	1F **	Drum Variation Send Level
+"""
+}

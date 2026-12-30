@@ -74,15 +74,12 @@ public struct PatchCatalog: Sendable {
     let entries: [Key: Entry]
 
     private init() {
-        guard let url = Bundle.module.url(forResource: "PatchNames", withExtension: "tsv"),
-              let text = try? String(contentsOf: url, encoding: .utf8)
-        else { fatalError("PatchNames.tsv is missing from the app") }
         var entries: [Key: Entry] = [:]
-        for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+        for line in Self.namesTable.split(separator: "\n") where !line.hasPrefix("#") {
             let fields = line.split(separator: "\t")
             guard fields.count == 7, let standard = MIDIStandard(rawValue: String(fields[0])),
                   let msb = Int(fields[2]), let lsb = Int(fields[3]), let program = Int(fields[4])
-            else { fatalError("Bad line in PatchNames.tsv: \(line)") }
+            else { fatalError("Bad line in PatchNames.swift: \(line)") }
             let key = Key(standard: standard, isDrumKit: fields[1] == "kit",
                           bank: Bank(msb: msb, lsb: lsb), program: program)
             entries[key] = Entry(name: String(fields[5]), introduced: XGModule(rawValue: String(fields[6])))

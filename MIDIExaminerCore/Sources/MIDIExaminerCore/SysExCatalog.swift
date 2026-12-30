@@ -23,11 +23,7 @@ struct SysExCatalog: Sendable {
     private var entries: [Kind: [UInt8: [Entry]]] = [:]
 
     private init() {
-        guard let url = Bundle.module.url(forResource: "SysExNames", withExtension: "tsv"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else {
-            fatalError("SysExNames.tsv is missing from the app")
-        }
-        for line in text.split(separator: "\n") where !line.hasPrefix("#") {
+        for line in Self.namesTable.split(separator: "\n") where !line.hasPrefix("#") {
             let fields = line.split(separator: "\t")
             let bytes = fields[1].split(separator: " ").map { digits in
                 (value: UInt8(digits.replacing("*", with: "0"), radix: 16)!,
