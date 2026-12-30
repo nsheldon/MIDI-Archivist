@@ -38,7 +38,8 @@ struct FileDetailView: View {
             } else {
                 ContentUnavailableView("No Lyrics", systemImage: "music.mic")
             }
-        case .sysEx: EventList(rows: EventRow.sysEx(analysis.details), empty: "No SysEx Messages", isMonospaced: true)
+        case .sysEx: EventList(rows: EventRow.sysEx(analysis), empty: "No SysEx or RPN Messages",
+                                 isMonospaced: true)
         case .statistics: StatisticsTab(statistics: analysis.statistics, sounds: analysis.sounds,
                                         timing: analysis.timing)
         }

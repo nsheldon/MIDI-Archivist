@@ -17,6 +17,8 @@ public struct FileAnalysis: Sendable {
     public let karaoke: Karaoke?
     public let lyrics: Lyrics?
     public let statistics: EventStatistics
+    /// RPN and NRPN changes.
+    public let parameters: [Timed<ParameterChange>]
     public let warnings: [Warning]
 
     public init(_ file: MIDIFile) {
@@ -28,6 +30,7 @@ public struct FileAnalysis: Sendable {
         karaoke = Karaoke(details)
         lyrics = Lyrics(details, isKaraoke: karaoke != nil)
         statistics = EventStatistics(file)
+        parameters = ParameterChange.all(in: file)
 
         var warnings = MIDIFile.Repair.allCases.filter(file.repairs.contains).map(Warning.repaired)
         if file.hasOversizedDeltas { warnings.append(.oversizedDelta) }

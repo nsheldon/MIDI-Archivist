@@ -8,19 +8,25 @@ struct EventRow: Identifiable {
     let tick: Int
     let position: SongPosition?
     let kind: String
+    /// What the event does, if the list has a column for it.
+    var meaning = ""
     /// May have several lines. The list shows them as one.
     let text: String
 
     var measureLabel: String { position.map { "\($0.measure)" } ?? "" }
     var beatLabel: String { position.map { $0.offset == 0 ? "\($0.beat)" : "\($0.beat) + \($0.offset)" } ?? "" }
 
-    private static func rows(_ events: [(track: Int, tick: Int, kind: String, text: String)],
+    /// Everything there is to read or copy.
+    var fullText: String { meaning.isEmpty ? text : "\(meaning)\n\(text)" }
+
+    private static func rows(_ events: [(track: Int, tick: Int, kind: String, meaning: String, text: String)],
                              _ measures: MeasureMap?) -> [EventRow] {
         events.enumerated().sorted { ($0.element.tick, $0.offset) < ($1.element.tick, $1.offset) }
             .enumerated().map { index, item in
                 let event = item.element
                 return EventRow(id: index, track: event.track, tick: event.tick,
-                                position: measures?.position(at: event.tick), kind: event.kind, text: event.text)
+                                position: measures?.position(at: event.tick), kind: event.kind,
+                                meaning: event.meaning, text: event.text)
             }
     }
 
@@ -28,11 +34,11 @@ struct EventRow: Identifiable {
         rows(details.timeSignatures.map { event in
             let signature = event.value
             let notes = signature.notated32ndsPerQuarter == 0 ? 8 : signature.notated32ndsPerQuarter
-            return (event.track, event.tick, "Time Signature", "\(signature.label) "
+            return (event.track, event.tick, "Time Signature", "", "\(signature.label) "
                 + "(\(signature.clocksPerClick) MIDI clocks per click, \(notes) 32nd notes per quarter note)")
-        } + details.keySignatures.map { ($0.track, $0.tick, "Key Signature", $0.value.label) }
+        } + details.keySignatures.map { ($0.track, $0.tick, "Key Signature", "", $0.value.label) }
           + details.tempos.map {
-              ($0.track, $0.tick, "Tempo", "\($0.value.tempoLabel) (\($0.value.formatted()) \u{00B5}s per quarter note)")
+              ($0.track, $0.tick, "Tempo", "", "\($0.value.tempoLabel) (\($0.value.formatted()) \u{00B5}s per quarter note)")
           }, details.measures)
     }
 
@@ -43,14 +49,23 @@ struct EventRow: Identifiable {
             case .cuePoint: "Cue Point"
             default: "Text"
             }
-            return (event.track, event.tick, kind, event.value.text)
+            return (event.track, event.tick, kind, "", event.value.text)
         }, details.measures)
     }
 
-    static func sysEx(_ details: SongDetails) -> [EventRow] {
-        rows(details.sysEx.map { ($0.track, $0.tick, SysExMessage($0.value).label, "F0 \(hex($0.value)) F7") }
-             + details.sequencerSpecific.map { ($0.track, $0.tick, "Sequencer Specific", hex($0.value)) },
-             details.measures)
+    /// SysEx messages, and the RPN and NRPN changes that adjust sounds in much the same way.
+    static func sysEx(_ analysis: FileAnalysis) -> [EventRow] {
+        let hasPorts = analysis.parameters.contains { $0.value.port != 0 }
+        return rows(analysis.details.sysEx.map { event in
+            let description = SysExDescription(event.value)
+            return (event.track, event.tick, description.category, description.meaning, "F0 \(hex(event.value)) F7")
+        } + analysis.details.sequencerSpecific.map { ($0.track, $0.tick, "Sequencer Specific", "", hex($0.value)) }
+          + analysis.parameters.map { event in
+              let change = event.value
+              let place = hasPorts ? "Port \(change.port) channel \(change.channel)" : "Channel \(change.channel)"
+              return (event.track, event.tick, change.category,
+                      "\(place): \(change.meaning(standard: analysis.sounds.standard))", change.controlChanges)
+          }, analysis.details.measures)
     }
 
     private static func hex(_ bytes: [UInt8]) -> String {
@@ -92,16 +107,20 @@ struct EventList: View {
     }
 
     private var table: some View {
-        Table(shownRows, selection: $selection) {
-            TableColumn("Measure", value: \.measureLabel).width(60)
-            TableColumn("Beat", value: \.beatLabel).width(60)
-            TableColumn("Track") { Text("\($0.track)") }.width(40)
-            TableColumn("Type", value: \.kind).width(min: 80, ideal: 110, max: 180)
-            TableColumn("Contents") { row in
-                Text(row.text.singleLine)
-                    .fontDesign(isMonospaced ? .monospaced : nil)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+        Group {
+            // A column can't be optional before macOS 14.4.
+            if rows.contains(where: { !$0.meaning.isEmpty }) {
+                Table(shownRows, selection: $selection) {
+                    timeAndKind
+                    TableColumn("Meaning") { Text($0.meaning).lineLimit(1).help($0.meaning) }
+                        .width(min: 150, ideal: 240)
+                    contents
+                }
+            } else {
+                Table(shownRows, selection: $selection) {
+                    timeAndKind
+                    contents
+                }
             }
         }
         .monospacedDigit()
@@ -115,11 +134,28 @@ struct EventList: View {
         }
     }
 
+    @TableColumnBuilder<EventRow, Never> private var timeAndKind: some TableColumnContent<EventRow, Never> {
+        TableColumn("Measure", value: \.measureLabel).width(60)
+        TableColumn("Beat", value: \.beatLabel).width(60)
+        TableColumn("Track") { Text("\($0.track)") }.width(40)
+        TableColumn("Type", value: \.kind).width(min: 80, ideal: 110, max: 180)
+    }
+
+    private var contents: some TableColumnContent<EventRow, Never> {
+        TableColumn("Contents") { row in
+            Text(row.text.singleLine)
+                .fontDesign(isMonospaced ? .monospaced : nil)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .width(min: 100, ideal: 160)
+    }
+
     private var kinds: [String] { Set(rows.map(\.kind)).sorted() }
     private var shownRows: [EventRow] { kind == nil ? rows : rows.filter { $0.kind == kind } }
     private var selectedText: String { text(of: selection) }
 
     private func text(of ids: Set<Int>) -> String {
-        shownRows.filter { ids.contains($0.id) }.map(\.text).joined(separator: "\n")
+        shownRows.filter { ids.contains($0.id) }.map(\.fullText).joined(separator: "\n")
     }
 }
