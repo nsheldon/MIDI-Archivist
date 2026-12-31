@@ -14,12 +14,21 @@ final class MIDIDevices {
     private(set) var connected = MIDIDestination.all
     /// There is no default, because a MIDI port can lead to something that isn't a synth.
     var main: Choice? = load("MIDIOutput") {
-        didSet { save(main, "MIDIOutput") }
+        didSet {
+            save(main, "MIDIOutput")
+            onChoice?()
+        }
     }
     /// For the second port of files that use two. Nil means the main output.
     var second: Choice? = load("SecondMIDIOutput") {
-        didSet { save(second, "SecondMIDIOutput") }
+        didSet {
+            save(second, "SecondMIDIOutput")
+            onChoice?()
+        }
     }
+
+    /// Called when the user chooses another device.
+    @ObservationIgnored var onChoice: (() -> Void)?
 
     func refresh() { connected = MIDIDestination.all }
 

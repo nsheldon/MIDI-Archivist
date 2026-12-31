@@ -52,6 +52,7 @@ final class Player {
         output = MIDIOutput { deviceChanged.yield() }
         engine = PlaybackEngine(output: output) { stateChanged.yield($0) }
         connect()
+        devices.onChoice = { [weak self] in self?.connect() }
         Task { [weak self] in
             for await _ in deviceChanges {
                 self?.devices.refresh()

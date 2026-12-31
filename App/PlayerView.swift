@@ -47,7 +47,6 @@ struct PlayerView: View {
             }
         }
         .frame(minWidth: 540, minHeight: 380)
-        .onChange(of: [player.devices.main, player.devices.second]) { player.connect() }
         .background(FloatingWindow { player.stop() })
     }
 
