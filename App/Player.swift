@@ -1,5 +1,5 @@
 import AppKit
-import MIDIExaminerCore
+import MIDIArchivistCore
 import Observation
 
 /// The song in the player window. It stays the same while the user looks at other files.

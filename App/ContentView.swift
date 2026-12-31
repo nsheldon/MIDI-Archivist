@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -43,7 +43,7 @@ struct ContentView: View {
                                                          : "Choose a file in the list."))
             }
         }
-        .navigationTitle(library.selectedRow?.url.lastPathComponent ?? "MIDI File Examiner")
+        .navigationTitle(library.selectedRow?.url.lastPathComponent ?? "MIDI Archivist")
         .toolbar {
             Button("Play", systemImage: "play.fill") { play(library.selectedRow?.id) }
                 .disabled(library.selectedFile == nil)

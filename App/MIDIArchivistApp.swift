@@ -1,13 +1,13 @@
 import SwiftUI
 
 @main
-struct MIDIFileExaminerApp: App {
+struct MIDIArchivistApp: App {
     @State private var library = FileLibrary()
     @State private var player = Player()
     @State private var translator = Translator()
 
     var body: some Scene {
-        Window("MIDI File Examiner", id: "main") {
+        Window("MIDI Archivist", id: "main") {
             ContentView(library: library, player: player, translator: translator)
                 .frame(minWidth: 860, minHeight: 500)
         }

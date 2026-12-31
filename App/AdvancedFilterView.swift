@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 /// Edits a copy of the filter, and applies it when the user clicks Apply.

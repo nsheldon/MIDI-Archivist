@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 /// The part of a Sound Canvas display that songs can draw on.

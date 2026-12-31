@@ -1,5 +1,5 @@
 import Foundation
-import MIDIExaminerCore
+import MIDIArchivistCore
 import Observation
 
 /// The files shown in the sidebar.

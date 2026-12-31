@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 /// 480 ticks are half a second.
 private func sequence(_ tracks: [[(Int, MIDIEvent.Kind)]]) throws -> PlaybackSequence {

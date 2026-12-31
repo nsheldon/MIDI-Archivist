@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 /// Lyrics with the time of each syllable.

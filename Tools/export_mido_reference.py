@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""Export how the Python app parses a set of MIDI files, for parity testing.
+"""Export how the Python app, MIDI File Examiner, parses a set of MIDI files, for parity testing.
 
 Usage: export_mido_reference.py FILE_LIST OUTPUT.json
 
+This needs the mido package and a copy of MIDI File Examiner. By default that is
+the "MIDI File Examiner" folder next to this project. Set MIDI_FILE_EXAMINER to
+use another folder.
+
 FILE_LIST has one MIDI path per line. Run the Swift comparison with:
-  MIDI_PARITY_REFERENCE=OUTPUT.json swift test --package-path MIDIExaminerCore
+  MIDI_PARITY_REFERENCE=OUTPUT.json swift test --package-path MIDIArchivistCore
 
 The output contains local file paths, so do not commit it.
 """
@@ -14,7 +18,9 @@ import multiprocessing
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+_project = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.environ.get("MIDI_FILE_EXAMINER")
+                or os.path.join(os.path.dirname(_project), "MIDI File Examiner"))
 sys.dont_write_bytecode = True
 
 import mido.midifiles.midifiles as mf

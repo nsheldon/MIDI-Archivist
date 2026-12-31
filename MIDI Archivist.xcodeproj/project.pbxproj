@@ -7,21 +7,21 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5A1000000000000000000001 /* MIDIExaminerCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1000000000000000000002 /* MIDIExaminerCore */; };
+		5A1000000000000000000001 /* MIDIArchivistCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1000000000000000000002 /* MIDIArchivistCore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		5A1000000000000000000003 /* MIDI File Examiner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MIDI File Examiner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		5A1000000000000000000009 /* MIDIExaminerCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = MIDIExaminerCore; sourceTree = "<group>"; };
+		5A1000000000000000000003 /* MIDI Archivist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "MIDI Archivist.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A1000000000000000000009 /* MIDIArchivistCore */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = MIDIArchivistCore; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		5A1000000000000000000004 /* Exceptions for "App" folder in "MIDI File Examiner" target */ = {
+		5A1000000000000000000004 /* Exceptions for "App" folder in "MIDI Archivist" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
-			target = 5A100000000000000000000A /* MIDI File Examiner */;
+			target = 5A100000000000000000000A /* MIDI Archivist */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -29,7 +29,7 @@
 		5A1000000000000000000005 /* App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				5A1000000000000000000004 /* Exceptions for "App" folder in "MIDI File Examiner" target */,
+				5A1000000000000000000004 /* Exceptions for "App" folder in "MIDI Archivist" target */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -41,7 +41,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5A1000000000000000000001 /* MIDIExaminerCore in Frameworks */,
+				5A1000000000000000000001 /* MIDIArchivistCore in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -52,7 +52,7 @@
 			isa = PBXGroup;
 			children = (
 				5A1000000000000000000005 /* App */,
-				5A1000000000000000000009 /* MIDIExaminerCore */,
+				5A1000000000000000000009 /* MIDIArchivistCore */,
 				5A1000000000000000000008 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,7 +60,7 @@
 		5A1000000000000000000008 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				5A1000000000000000000003 /* MIDI File Examiner.app */,
+				5A1000000000000000000003 /* MIDI Archivist.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -68,9 +68,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		5A100000000000000000000A /* MIDI File Examiner */ = {
+		5A100000000000000000000A /* MIDI Archivist */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 5A1000000000000000000010 /* Build configuration list for PBXNativeTarget "MIDI File Examiner" */;
+			buildConfigurationList = 5A1000000000000000000010 /* Build configuration list for PBXNativeTarget "MIDI Archivist" */;
 			buildPhases = (
 				5A100000000000000000000B /* Sources */,
 				5A1000000000000000000006 /* Frameworks */,
@@ -83,12 +83,12 @@
 			fileSystemSynchronizedGroups = (
 				5A1000000000000000000005 /* App */,
 			);
-			name = "MIDI File Examiner";
+			name = "MIDI Archivist";
 			packageProductDependencies = (
-				5A1000000000000000000002 /* MIDIExaminerCore */,
+				5A1000000000000000000002 /* MIDIArchivistCore */,
 			);
-			productName = "MIDI File Examiner";
-			productReference = 5A1000000000000000000003 /* MIDI File Examiner.app */;
+			productName = "MIDI Archivist";
+			productReference = 5A1000000000000000000003 /* MIDI Archivist.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -101,7 +101,7 @@
 				LastSwiftUpdateCheck = 2730;
 				LastUpgradeCheck = 2730;
 			};
-			buildConfigurationList = 5A1000000000000000000011 /* Build configuration list for PBXProject "MIDI File Examiner" */;
+			buildConfigurationList = 5A1000000000000000000011 /* Build configuration list for PBXProject "MIDI Archivist" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -111,14 +111,14 @@
 			mainGroup = 5A1000000000000000000007;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				5A100000000000000000000E /* XCLocalSwiftPackageReference "MIDIExaminerCore" */,
+				5A100000000000000000000E /* XCLocalSwiftPackageReference "MIDIArchivistCore" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5A1000000000000000000008 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				5A100000000000000000000A /* MIDI File Examiner */,
+				5A100000000000000000000A /* MIDI Archivist */,
 			);
 		};
 /* End PBXProject section */
@@ -192,7 +192,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 3489V4LE2R;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -203,8 +203,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.nsheldon.midi-file-examiner";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.nsheldon.midi-archivist";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -221,7 +221,7 @@
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = 3489V4LE2R;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -232,8 +232,8 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.nsheldon.midi-file-examiner";
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.nsheldon.midi-archivist";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
@@ -241,7 +241,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		5A1000000000000000000010 /* Build configuration list for PBXNativeTarget "MIDI File Examiner" */ = {
+		5A1000000000000000000010 /* Build configuration list for PBXNativeTarget "MIDI Archivist" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				5A1000000000000000000014 /* Debug */,
@@ -250,7 +250,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		5A1000000000000000000011 /* Build configuration list for PBXProject "MIDI File Examiner" */ = {
+		5A1000000000000000000011 /* Build configuration list for PBXProject "MIDI Archivist" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				5A1000000000000000000012 /* Debug */,
@@ -262,16 +262,16 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		5A100000000000000000000E /* XCLocalSwiftPackageReference "MIDIExaminerCore" */ = {
+		5A100000000000000000000E /* XCLocalSwiftPackageReference "MIDIArchivistCore" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = MIDIExaminerCore;
+			relativePath = MIDIArchivistCore;
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		5A1000000000000000000002 /* MIDIExaminerCore */ = {
+		5A1000000000000000000002 /* MIDIArchivistCore */ = {
 			isa = XCSwiftPackageProductDependency;
-			productName = MIDIExaminerCore;
+			productName = MIDIArchivistCore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

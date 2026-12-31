@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import MIDIExaminerCore
+import MIDIArchivistCore
 
 @Suite struct FolderScanTests {
     private func scan(_ paths: [String]) throws -> FolderScan {

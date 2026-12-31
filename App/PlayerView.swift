@@ -1,5 +1,5 @@
 import AppKit
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 /// The contents of the player window.

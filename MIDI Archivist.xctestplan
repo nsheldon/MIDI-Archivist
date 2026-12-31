@@ -14,9 +14,9 @@
   "testTargets" : [
     {
       "target" : {
-        "containerPath" : "container:MIDIExaminerCore",
-        "identifier" : "MIDIExaminerCoreTests",
-        "name" : "MIDIExaminerCoreTests"
+        "containerPath" : "container:MIDIArchivistCore",
+        "identifier" : "MIDIArchivistCoreTests",
+        "name" : "MIDIArchivistCoreTests"
       }
     }
   ],

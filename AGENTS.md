@@ -1,45 +1,30 @@
 # AGENTS.md
 
 ## Project Scope
-- This repository is a Python desktop utility for inspecting MIDI files.
-- The main analysis logic lives in `midi_examiner.py`.
-- The GUI layer lives in `midi_examiner_gui.py`.
-- Patch/instrument lookup support lives in `midi_patches_db.py` with data in `midi_patches.db`.
-- App bundling/build support lives in `create_app.py`.
-- Packaged macOS app output exists under `MIDI File Examiner.app/`; treat it as a build artifact unless the task is explicitly about packaging metadata.
+- MIDI Archivist is a native macOS app, written in Swift and SwiftUI, for exploring and playing MIDI files.
+- It began as a rewrite of the Python app MIDI File Examiner, which is a separate project.
+- `App/` has the user interface. `MIDIArchivistCore/` is a Swift package with everything else, and its tests.
+- `Tools/` has developer scripts that are not part of the app.
 
 ## Working Rules
-- Keep changes tightly scoped to the user’s request.
-- Prefer fixing core logic in source files over editing generated or packaged app contents.
-- Do not modify `__pycache__/` contents.
-- Do not replace `midi_patches.db` unless the task explicitly requires a database update or migration.
-- Preserve current file/module names unless the user asks for a structural refactor.
+- Keep changes tightly scoped to the user's request.
+- Put logic that can be tested without a window in `MIDIArchivistCore`.
+- The app supports macOS 14 and later, on Apple silicon and Intel. Check availability before using newer APIs.
+- The app is sandboxed and may go on the Mac App Store. Avoid private APIs, and avoid new dependencies unless clearly necessary.
+- Do not add resource files to `MIDIArchivistCore`. An incremental Xcode build can leave them out of the app. Keep name lists in Swift files.
+- Do not read an `@Environment` object in a `Table` cell. Pass it in instead.
 
-## Python Workflow
-- Use the project root `MIDI File Examiner/` as the working directory for commands.
-- Read dependencies from `requirements.txt` and project metadata from `pyproject.toml`.
-- When adding Python code, follow existing style in the touched file and keep imports simple.
-- Prefer small, direct functions over broad rewrites.
-- Avoid adding new dependencies unless clearly necessary.
-
-## Expected Entry Points
-- `midi_examiner.py`: core MIDI parsing/examination behavior.
-- `midi_examiner_gui.py`: UI wiring and user-facing interactions.
-- `create_app.py`: build/package automation for the macOS app bundle.
+## Versions
+- Raise `CURRENT_PROJECT_VERSION`, in both places in `project.pbxproj`, with every commit that changes the app.
+- Change `MARKETING_VERSION` only when the user asks.
 
 ## Validation
-- For logic-only changes, run the smallest practical check first.
-- If tests do not exist, validate by running the relevant Python entry point or a targeted syntax check.
-- For packaging changes, validate through `create_app.py` rather than editing `.app` bundle contents by hand.
+- Run `swift test --package-path MIDIArchivistCore`, and build the app in Xcode or with `xcodebuild`.
+- Test on both architectures before a release.
+- Never send test MIDI to a real device. Use a virtual destination.
 - If a command cannot be run, state that clearly in the final response.
 
 ## Editing Guidance
 - Update `README.md` when behavior, usage, or setup steps change.
-- Update `CHANGELOG.md` only if the user asks for release-note maintenance or the repo already expects it for the requested change.
 - Keep comments brief and only where the code would otherwise be hard to follow.
 - Prefer ASCII unless a file already requires other characters.
-
-## Safety Notes
-- Treat the checked-in `.app` bundle as derived output.
-- Avoid destructive file operations on user MIDI assets or the patch database.
-- If a request would require guessing the intended MIDI analysis behavior, inspect existing logic first and preserve current output conventions unless the user asks to change them.

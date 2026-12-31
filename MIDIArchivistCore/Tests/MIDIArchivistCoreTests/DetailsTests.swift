@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 private func file(_ tracks: [[(Int, MIDIEvent.Kind)]], timing: MIDIFile.Timing = .ticksPerQuarter(480)) -> MIDIFile {
     MIDIFile(format: 1, timing: timing,

@@ -37,7 +37,7 @@ public final class MIDIOutput: PlaybackOutput, @unchecked Sendable {
 
     /// `onDevicesChange` is called on any thread when a device is connected or removed.
     public init(onDevicesChange: @escaping @Sendable () -> Void) {
-        MIDIClientCreateWithBlock("MIDI File Examiner" as CFString, &client) { notification in
+        MIDIClientCreateWithBlock("MIDI Archivist" as CFString, &client) { notification in
             if notification.pointee.messageID == .msgSetupChanged { onDevicesChange() }
         }
         MIDIOutputPortCreate(client, "Player" as CFString, &port)

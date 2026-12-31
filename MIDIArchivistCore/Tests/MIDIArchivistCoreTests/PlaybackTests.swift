@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 private typealias Events = [(Int, MIDIEvent.Kind)]
 

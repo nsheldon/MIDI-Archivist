@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 enum DetailTab: String, CaseIterable {

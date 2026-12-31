@@ -1,4 +1,4 @@
-import MIDIExaminerCore
+import MIDIArchivistCore
 import SwiftUI
 
 /// The part of a Yamaha MU display that songs can draw on, laid out as on the MU80 to MU128.

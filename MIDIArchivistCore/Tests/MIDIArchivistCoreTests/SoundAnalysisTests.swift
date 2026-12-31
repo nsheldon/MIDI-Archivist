@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 private func file(_ tracks: [MIDIEvent.Kind]...) -> MIDIFile {
     timed(tracks.map { $0.map { (0, $0) } })

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import MIDIExaminerCore
+import MIDIArchivistCore
 
 /// Builds a file from raw track bodies.
 private func smf(format: Int = 1, division: [UInt8] = [0x01, 0xE0], trackCount: Int? = nil,

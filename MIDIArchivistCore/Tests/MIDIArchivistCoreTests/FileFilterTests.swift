@@ -1,5 +1,5 @@
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 private func analysis(_ kinds: [MIDIEvent.Kind], format: Int = 1,
                       timing: MIDIFile.Timing = .ticksPerQuarter(480)) -> FileAnalysis {

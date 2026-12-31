@@ -1,5 +1,5 @@
 import Foundation
-import MIDIExaminerCore
+import MIDIArchivistCore
 import Observation
 
 /// The connected MIDI devices, and the ones that the user chose for playing.

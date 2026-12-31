@@ -1,30 +1,15 @@
-# Python
+# Xcode / Swift
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+*.app/
+
+# Python tools
 __pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-*.egg-info/
-dist/
-build/
-
-# Generated database
-*.db
-
-# IDE
-.vscode/
-.idea/
 
 # Claude Code
 .claude/
-
-# Generated .app bundle (rebuild with: python3 create_app.py)
-*.app/
-
-# Xcode / Swift
-.build/
-DerivedData/
-xcuserdata/
 
 # macOS
 .DS_Store

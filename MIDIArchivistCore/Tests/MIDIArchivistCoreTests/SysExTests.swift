@@ -1,5 +1,5 @@
 import Testing
-@testable import MIDIExaminerCore
+@testable import MIDIArchivistCore
 
 private func describe(_ data: [UInt8]) -> [String] {
     let description = SysExDescription(data)

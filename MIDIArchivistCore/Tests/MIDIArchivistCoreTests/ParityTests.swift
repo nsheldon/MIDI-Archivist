@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 import Testing
-import MIDIExaminerCore
+import MIDIArchivistCore
 
 private let referencePath = ProcessInfo.processInfo.environment["MIDI_PARITY_REFERENCE"]
 

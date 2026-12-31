@@ -1,7 +1,7 @@
 /// Reads the bytes of a Standard MIDI File.
 ///
-/// Acceptance rules follow the mido library, which the Python version of the
-/// app used, so that the same files open with the same contents.
+/// Acceptance rules follow the mido library, which the original Python app,
+/// MIDI File Examiner, uses, so that the same files open with the same contents.
 struct MIDIFileParser {
     private static let maximumEventLength = 1_000_000
     /// Variable-length values are capped here. This is far above the spec
