@@ -96,7 +96,12 @@ final class Player {
     }
 
     func playOrPause() { state.isPlaying ? engine.pause() : engine.play() }
-    func stop() { engine.stop() }
+    func stop() {
+        // A file that is still loading would start to play.
+        loadTask?.cancel()
+        engine.stop()
+    }
+
     func seek(to position: Double) { engine.seek(to: position) }
 
     /// Plays only this channel, or all of them again if it is already soloed.
