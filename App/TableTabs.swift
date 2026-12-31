@@ -14,13 +14,14 @@ struct TracksTab: View {
     }
 
     let analysis: FileAnalysis
+    let translator: Translator
 
     var body: some View {
         let rows = zip(analysis.details.tracks, analysis.statistics.tracks).enumerated()
             .map { Row(id: $0.offset, track: $0.element.0, counts: $0.element.1) }
         Table(rows) {
             TableColumn("Track") { Text("\($0.id)") }.width(40)
-            TableColumn("Name") { TranslatedText($0.track.name ?? "") }.width(min: 100, ideal: 300)
+            TableColumn("Name") { TranslatedText($0.track.name ?? "", translator) }.width(min: 100, ideal: 300)
             TableColumn("Events") { CountText($0.track.eventCount) }.width(50)
             TableColumn("Notes") { CountText($0.counts.notes) }.width(50)
             TableColumn("Controls") { CountText($0.counts.controlChanges) }.width(55)

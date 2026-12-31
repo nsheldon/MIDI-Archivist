@@ -5,6 +5,7 @@ import SwiftUI
 /// The contents of the player window.
 struct PlayerView: View {
     @Bindable var player: Player
+    let translator: Translator
     @AppStorage("KaraokeHeight") private var karaokeHeight = 240.0
 
     private static let minimumKaraokeHeight = 90.0
@@ -33,7 +34,7 @@ struct PlayerView: View {
                         }
                         ChannelRow(player: player, song: song).padding(.vertical, 8)
                         Divider()
-                        TrackList(player: player, song: song)
+                        TrackList(player: player, song: song, translator: translator)
                     }
                 }
                 .frame(minHeight: Self.minimumTrackListHeight + (song.karaoke == nil ? 0 : Self.minimumKaraokeHeight))
@@ -194,6 +195,7 @@ private struct ChannelRow: View {
 private struct TrackList: View {
     @Bindable var player: Player
     let song: Player.Song
+    let translator: Translator
 
     private var mix: PlaybackMix { player.mix }
 
@@ -210,7 +212,7 @@ private struct TrackList: View {
                     .accessibilityLabel("Solo \(track.name)")
                 SignalLight(player: player, activity: song.activity, source: .track(track.id)).padding(.leading, 4)
                 Text("\(track.id)").foregroundStyle(.secondary).frame(width: 22, alignment: .trailing)
-                TranslatedText(track.name).lineLimit(1)
+                TranslatedText(track.name, translator).lineLimit(1)
                 Spacer()
                 Text(track.channels).foregroundStyle(.secondary)
             }

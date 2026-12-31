@@ -127,11 +127,16 @@ private struct TranslationRunner: ViewModifier {
 }
 
 /// Text on one line, followed by its translation if there is one.
+///
+/// The translator isn't in the environment, because a table can create a cell that has no environment yet.
 struct TranslatedText: View {
     let text: String
-    @Environment(Translator.self) private var translator
+    let translator: Translator
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, _ translator: Translator) {
+        self.text = text
+        self.translator = translator
+    }
 
     var body: some View {
         if let translation = translator.translation(of: text), translation != text {

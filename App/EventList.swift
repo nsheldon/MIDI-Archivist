@@ -77,6 +77,7 @@ struct EventRow: Identifiable {
 struct EventList: View {
     let rows: [EventRow]
     let empty: String
+    let translator: Translator
     var showsDetail = true
     var isMonospaced = false
 
@@ -143,7 +144,7 @@ struct EventList: View {
 
     private func contents(idealWidth: CGFloat) -> some TableColumnContent<EventRow, Never> {
         TableColumn("Contents") { row in
-            TranslatedText(row.text.singleLine)
+            TranslatedText(row.text.singleLine, translator)
                 .fontDesign(isMonospaced ? .monospaced : nil)
                 .lineLimit(1)
                 .truncationMode(.tail)

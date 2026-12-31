@@ -8,9 +8,8 @@ struct MIDIFileExaminerApp: App {
 
     var body: some Scene {
         Window("MIDI File Examiner", id: "main") {
-            ContentView(library: library, player: player)
+            ContentView(library: library, player: player, translator: translator)
                 .frame(minWidth: 860, minHeight: 500)
-                .environment(translator)
         }
         .defaultSize(width: 1100, height: 720)
         .commands {
@@ -22,8 +21,7 @@ struct MIDIFileExaminerApp: App {
         }
 
         Window("Player", id: "player") {
-            PlayerView(player: player)
-                .environment(translator)
+            PlayerView(player: player, translator: translator)
         }
         .defaultSize(width: 580, height: 620)
         .defaultPosition(.topTrailing)

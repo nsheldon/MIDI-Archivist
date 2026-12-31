@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Bindable var library: FileLibrary
     let player: Player
-    @Environment(Translator.self) private var translator
+    @Bindable var translator: Translator
     @Environment(\.openWindow) private var openWindow
     /// Kept here so that the same tab stays open while moving from file to file.
     @State private var tab = DetailTab.overview
@@ -33,7 +33,7 @@ struct ContentView: View {
                     ContentUnavailableView("Cannot Open File", systemImage: "exclamationmark.triangle",
                                            description: Text(message))
                 case .loaded(let loaded):
-                    FileDetailView(url: row.url, loaded: loaded, tab: $tab)
+                    FileDetailView(url: row.url, loaded: loaded, translator: translator, tab: $tab)
                         .id(row.id)
                 }
             } else {
@@ -50,7 +50,6 @@ struct ContentView: View {
                 .help("Play this file on a MIDI device")
             Button("Open…", systemImage: "folder") { library.isImporterPresented = true }
             if Translator.isAvailable {
-                @Bindable var translator = translator
                 Toggle("Translate", systemImage: "character.bubble", isOn: $translator.isOn)
                     .help("Show titles and other text in your language")
             }

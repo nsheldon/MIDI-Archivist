@@ -9,6 +9,7 @@ enum DetailTab: String, CaseIterable {
 struct FileDetailView: View {
     let url: URL
     let loaded: FileLibrary.LoadedFile
+    let translator: Translator
     @Binding var tab: DetailTab
 
     private var analysis: FileAnalysis { loaded.analysis }
@@ -27,11 +28,12 @@ struct FileDetailView: View {
 
     @ViewBuilder private func content(_ tab: DetailTab) -> some View {
         switch tab {
-        case .overview: OverviewTab(url: url, loaded: loaded)
-        case .timing: EventList(rows: EventRow.timing(analysis.details), empty: "No Timing Events", showsDetail: false)
-        case .tracks: TracksTab(analysis: analysis)
+        case .overview: OverviewTab(url: url, loaded: loaded, translator: translator)
+        case .timing: EventList(rows: EventRow.timing(analysis.details), empty: "No Timing Events",
+                                 translator: translator, showsDetail: false)
+        case .tracks: TracksTab(analysis: analysis, translator: translator)
         case .programs: ProgramsTab(sounds: analysis.sounds, measures: analysis.details.measures)
-        case .text: EventList(rows: EventRow.texts(analysis.details), empty: "No Text")
+        case .text: EventList(rows: EventRow.texts(analysis.details), empty: "No Text", translator: translator)
         case .lyrics:
             if let lyrics = analysis.lyrics {
                 SelectableText(text: lyrics.text)
@@ -39,7 +41,7 @@ struct FileDetailView: View {
                 ContentUnavailableView("No Lyrics", systemImage: "music.mic")
             }
         case .sysEx: EventList(rows: EventRow.sysEx(analysis), empty: "No SysEx or RPN Messages",
-                                 isMonospaced: true)
+                                 translator: translator, isMonospaced: true)
         case .statistics: StatisticsTab(statistics: analysis.statistics, sounds: analysis.sounds,
                                         timing: analysis.timing)
         }

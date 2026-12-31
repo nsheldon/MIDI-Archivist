@@ -4,6 +4,7 @@ import SwiftUI
 struct OverviewTab: View {
     let url: URL
     let loaded: FileLibrary.LoadedFile
+    let translator: Translator
 
     private var analysis: FileAnalysis { loaded.analysis }
     private var details: SongDetails { loaded.analysis.details }
@@ -28,14 +29,14 @@ struct OverviewTab: View {
             }
             StandardSection(sounds: analysis.sounds)
             Section("Song") {
-                if let title = details.title { translated("Title", [title]) }
-                if let copyright = details.copyright { translated("Copyright", [copyright]) }
+                if let title = details.title { translated("Title", [title], translator) }
+                if let copyright = details.copyright { translated("Copyright", [copyright], translator) }
                 LabeledContent("Tempo", value: summary(details.tempos) { $0.tempoLabel } ?? "120 BPM (default)")
                 LabeledContent("Time signature", value: summary(details.timeSignatures) { $0.label } ?? "4/4 (default)")
                 if let key = summary(details.keySignatures, { $0.label }) { LabeledContent("Key", value: key) }
                 if let offset = details.smpteOffset { LabeledContent("SMPTE offset", value: offset.label) }
             }
-            if let karaoke = analysis.karaoke { KaraokeSection(karaoke: karaoke) }
+            if let karaoke = analysis.karaoke { KaraokeSection(karaoke: karaoke, translator: translator) }
         }
         .formStyle(.grouped)
         .textSelection(.enabled)
@@ -59,17 +60,17 @@ struct OverviewTab: View {
 }
 
 /// A row whose values can be in another language.
-@MainActor private func translated(_ label: String, _ values: [String]) -> some View {
+@MainActor private func translated(_ label: String, _ values: [String], _ translator: Translator) -> some View {
     LabeledContent(label) {
         VStack(alignment: .trailing, spacing: 2) {
-            ForEach(values.indices, id: \.self) { TranslatedValue(text: values[$0]) }
+            ForEach(values.indices, id: \.self) { TranslatedValue(text: values[$0], translator: translator) }
         }
     }
 }
 
 private struct TranslatedValue: View {
     let text: String
-    @Environment(Translator.self) private var translator
+    let translator: Translator
 
     var body: some View {
         Text(text)
@@ -124,13 +125,14 @@ private struct StandardSection: View {
 
 private struct KaraokeSection: View {
     let karaoke: Karaoke
+    let translator: Translator
 
     var body: some View {
         Section("Karaoke") {
             LabeledContent("Format", value: "Soft Karaoke" + (karaoke.version.map { " \($0)" } ?? ""))
-            if !karaoke.titles.isEmpty { translated("Title", karaoke.titles) }
+            if !karaoke.titles.isEmpty { translated("Title", karaoke.titles, translator) }
             row("Language", karaoke.languages)
-            if !karaoke.info.isEmpty { translated("Information", karaoke.info) }
+            if !karaoke.info.isEmpty { translated("Information", karaoke.info, translator) }
             row("Keywords", karaoke.keywords)
             row("Warning", karaoke.warnings)
         }
