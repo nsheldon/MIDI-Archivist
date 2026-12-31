@@ -41,6 +41,7 @@ The first time you play a file, choose a MIDI output in Settings.
 |---|---|
 | `App` | The SwiftUI app |
 | `MIDIArchivistCore` | A Swift package with the parser, analysis, name lists and playback, and their tests |
+| `Design` | The app icon as SVG drawings, with simplified ones for 16 and 32 pixels |
 | `Tools` | A developer script that compares the parser with MIDI File Examiner's |
 
 Run the tests in Xcode with Command-U, or with `swift test --package-path MIDIArchivistCore`.
