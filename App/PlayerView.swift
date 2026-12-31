@@ -19,6 +19,9 @@ struct PlayerView: View {
                     if let display = song.display {
                         SoundCanvasView(player: player, display: display, activity: song.activity)
                     }
+                    if let display = song.muDisplay {
+                        MUDisplayView(player: player, display: display, activity: song.activity)
+                    }
                     TransportView(player: player, duration: song.sequence.duration)
                 }
                 .padding(12)

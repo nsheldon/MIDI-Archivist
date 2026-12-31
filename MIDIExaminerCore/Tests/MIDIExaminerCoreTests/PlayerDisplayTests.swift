@@ -70,6 +70,55 @@ private let end: (Int, MIDIEvent.Kind) = (9600, .channel(0, .controlChange(contr
     }
 }
 
+@Suite struct MUDisplayTests {
+    private func xg(_ block: UInt8, _ start: UInt8, _ values: [UInt8]) -> MIDIEvent.Kind {
+        .sysEx([0x43, 0x10, 0x4C, block, 0, start] + values)
+    }
+
+    @Test func everyMessageReplacesTheText() throws {
+        // A word that moves to the right, as in many XG songs, and then to the second line.
+        let display = try #require(MUDisplay(sequence([[
+            (960, xg(6, 0, Array("Hi there".utf8))), (480, xg(6, 2, Array("Hi".utf8))),
+            (480, xg(6, 16, Array("Line 2 is too long!".utf8) + [0x0F])), end,
+        ]])))
+        #expect(display.content(at: 0.9).letters == nil)
+        #expect(display.content(at: 1.2).text == "Hi there")
+        #expect(display.content(at: 1.7).letters == Array(("  Hi" + String(repeating: " ", count: 28)).utf8))
+        #expect(display.content(at: 2.2).letters == Array((String(repeating: " ", count: 16) + "Line 2 is too lo").utf8))
+        #expect(!display.hasPictures)
+    }
+
+    @Test func messagesGoAway() throws {
+        let display = try #require(MUDisplay(sequence([[
+            (0, xg(6, 0, Array("Hi".utf8))), (3840, xg(6, 0, [0x20])), (960, xg(6, 0, Array("Bye".utf8))),
+            (480, .sysEx([0x43, 0x10, 0x4C, 0, 0, 0x7E, 0])), end,
+        ]])))
+        #expect(display.content(at: 3.1).text == "Hi" && display.content(at: 3.3).letters == nil)
+        // A space clears the screen instead of showing the level bars.
+        #expect(display.content(at: 4.5).letters == [UInt8](repeating: 0x20, count: 32))
+        #expect(display.content(at: 5.2).text == "Bye" && display.content(at: 5.6).letters == nil)
+    }
+
+    @Test func dotsAreInTheOrderOfTheManual() throws {
+        var dots = [UInt8](repeating: 0, count: 48)
+        dots[0] = 0x40   // Row 1, dot 1
+        dots[16] = 0x01  // Row 1, dot 14
+        dots[47] = 0x7F  // Row 16, dots 15 and 16. The other bits have no dot.
+        let display = try #require(MUDisplay(sequence([[(0, xg(7, 0, dots)), (960, xg(7, 1, [0x40])), end]])))
+        let picture = try #require(display.content(at: 0.5).picture)
+        #expect(picture[0] == 0b1000_0000_0000_0100 && picture[15] == 0b11)
+        #expect(picture[1...14].allSatisfy { $0 == 0 })
+        // A later message changes only its own dots.
+        #expect(display.content(at: 1.5).picture == [picture[0], 0x8000] + picture[2...])
+        #expect(display.hasPictures && display.content(at: 4.3).picture == nil)
+    }
+
+    @Test func otherSongsHaveNoDisplay() throws {
+        #expect(try MUDisplay(sequence([[(0, xg(6, 0, [0x20])), (0, xg(6, 0, [])), (0, xg(2, 1, [1, 0])), end]])) == nil)
+        #expect(try MUDisplay(sequence([[(0, roland(0x45, [0x10, 0, 0], Array("Hi".utf8))), end]])) == nil)
+    }
+}
+
 @Suite struct SignalActivityTests {
     private func activity() throws -> SignalActivity {
         SignalActivity(try sequence([
@@ -117,6 +166,17 @@ private let end: (Int, MIDIEvent.Kind) = (9600, .channel(0, .controlChange(contr
         #expect(activity.signal(channel: nil, at: 3, mix: mix) == (1, true))
         mix.sendsSysEx = false
         #expect(activity.signal(channel: nil, at: 3, mix: mix) == (1, false))
+    }
+
+    @Test func outputsHaveTheirOwnBars() throws {
+        let activity = SignalActivity(try sequence([
+            [(0, .meta(.port(0))), (0, .channel(0, .noteOn(note: 60, velocity: 127))), (960, .channel(0, .noteOff(note: 60, velocity: 0))), end],
+            [(0, .meta(.port(1))), (4800, .channel(0, .noteOn(note: 60, velocity: 127))), (960, .channel(0, .noteOff(note: 60, velocity: 0))), end],
+        ]))
+        let mix = PlaybackMix()
+        #expect(activity.level(channel: 1, output: 0, at: 0, mix: mix) == 1 && activity.level(channel: 1, output: 1, at: 0, mix: mix) == 0)
+        #expect(activity.level(channel: 1, output: 1, at: 5, mix: mix) == 1 && activity.level(channel: 1, at: 5, mix: mix) == 1)
+        #expect(activity.signal(channel: 1, at: 5, mix: mix) == (1, true) && activity.signal(track: 1, at: 5, mix: mix) == (1, true))
     }
 
     @Test func barsFollowVelocity() throws {

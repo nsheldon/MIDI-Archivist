@@ -24,6 +24,8 @@ final class Player {
         let activity: SignalActivity
         /// Nil if the song has nothing for a Sound Canvas to show.
         let display: SoundCanvasDisplay?
+        /// Nil if the song has nothing for a Yamaha MU module to show.
+        let muDisplay: MUDisplay?
 
         var name: String { url.lastPathComponent }
     }
@@ -161,6 +163,7 @@ private extension Player.Song {
         karaoke = analysis.lyrics.map { KaraokeTimeline($0, sequence) }
         activity = SignalActivity(sequence)
         display = SoundCanvasDisplay(sequence)
+        muDisplay = MUDisplay(sequence)
     }
 
     private static func label(_ track: PlaybackSequence.Track) -> String {

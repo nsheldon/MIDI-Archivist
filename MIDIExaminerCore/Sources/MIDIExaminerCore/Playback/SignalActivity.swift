@@ -14,7 +14,7 @@ public struct SignalActivity: Sendable {
     /// How long a light takes to go out.
     fileprivate static let flash = 0.25
 
-    /// By track, then by channel from 0. SysEx is channel -1.
+    /// By track, then by channel from 0. Channels of the second output start at 16, and SysEx is -1.
     private var sources: [Int: [Int: Source]] = [:]
 
     public init(_ sequence: PlaybackSequence) {
@@ -22,7 +22,7 @@ public struct SignalActivity: Sendable {
             switch event.message {
             case .sysEx: sources[event.track, default: [:]][-1, default: Source()].times.append(event.time)
             case .channel(let channel, let message):
-                sources[event.track, default: [:]][channel, default: Source()].add(message, at: event.time)
+                sources[event.track, default: [:]][event.output * 16 + channel, default: Source()].add(message, at: event.time)
             }
         }
         for (track, channels) in sources {
@@ -39,8 +39,9 @@ public struct SignalActivity: Sendable {
 
     /// The same for a channel in all tracks. `channel` counts from 1, and nil means SysEx.
     public func signal(channel: Int?, at position: Double, mix: PlaybackMix) -> (level: Double, isSent: Bool) {
-        let key = channel.map { $0 - 1 } ?? -1
-        return signal(sources.compactMap { track, channels in channels[key].map { (track, key, $0) } }, at: position, mix: mix)
+        let keys = channel.map { [$0 - 1, $0 + 15] } ?? [-1]
+        let sources = sources.flatMap { track, channels in keys.compactMap { key in channels[key].map { (track, key, $0) } } }
+        return signal(sources, at: position, mix: mix)
     }
 
     private func signal(_ sources: [(track: Int, channel: Int, source: Source)], at position: Double,
@@ -48,22 +49,23 @@ public struct SignalActivity: Sendable {
         var sent = 0.0, unsent = 0.0
         for (track, channel, source) in sources {
             let level = source.light(at: position)
-            let isSent = channel < 0 ? mix.sendsSysEx(track: track) : mix.playsNotes(track: track, channel: channel)
+            let isSent = channel < 0 ? mix.sendsSysEx(track: track) : mix.playsNotes(track: track, channel: channel % 16)
             if isSent { sent = max(sent, level) } else { unsent = max(unsent, level) }
         }
         return sent > 0 ? (sent, true) : (unsent, false)
     }
 
-    /// The height of a channel's level bar, from 0 to 1. `channel` counts from 1.
-    public func level(channel: Int, at position: Double, mix: PlaybackMix) -> Double {
-        sources.reduce(0) { level, track in
-            guard let source = track.value[channel - 1], mix.playsNotes(track: track.key, channel: channel - 1) else { return level }
-            return max(level, source.loudness(at: position))
+    /// The height of a channel's level bar, from 0 to 1. `channel` counts from 1, and without `output` it is for both.
+    public func level(channel: Int, output: Int? = nil, at position: Double, mix: PlaybackMix) -> Double {
+        let outputs = output.map { [$0] } ?? [0, 1]
+        return sources.reduce(0) { level, track in
+            guard mix.playsNotes(track: track.key, channel: channel - 1) else { return level }
+            return outputs.compactMap { track.value[$0 * 16 + channel - 1]?.loudness(at: position) }.reduce(level, max)
         }
     }
 
     /// The last item at or before a time.
-    fileprivate static func last<T>(_ items: [T], at position: Double, _ time: (T) -> Double) -> T? {
+    static func last<T>(_ items: [T], at position: Double, _ time: (T) -> Double) -> T? {
         var low = 0, high = items.count
         while low < high {
             let middle = (low + high) / 2
