@@ -30,9 +30,19 @@ final class Player {
         var name: String { url.lastPathComponent }
     }
 
+    /// Why some or all of a song can't be heard.
+    enum OutputProblem: Equatable {
+        case notChosen
+        case notConnected(String)
+        case notSending(String)
+        case secondNotConnected(String)
+    }
+
     let devices = MIDIDevices()
     private(set) var song: Song?
     private(set) var state = PlaybackState()
+    /// Whether Core MIDI refuses the messages.
+    private var isSendFailing = false
     /// Why the last file can't be played.
     private(set) var problem: String?
     var mix = PlaybackMix() {
@@ -49,7 +59,8 @@ final class Player {
     init() {
         let (deviceChanges, deviceChanged) = AsyncStream.makeStream(of: Void.self)
         let (states, stateChanged) = AsyncStream.makeStream(of: PlaybackState.self)
-        output = MIDIOutput { deviceChanged.yield() }
+        let (failures, failureChanged) = AsyncStream.makeStream(of: Bool.self)
+        output = MIDIOutput(onDevicesChange: { deviceChanged.yield() }, onFailure: { failureChanged.yield($0) })
         engine = PlaybackEngine(output: output) { stateChanged.yield($0) }
         connect()
         devices.onChoice = { [weak self] in self?.connect() }
@@ -62,6 +73,9 @@ final class Player {
         Task { [weak self] in
             for await state in states { self?.update(state) }
         }
+        Task { [weak self] in
+            for await isFailing in failures { self?.isSendFailing = isFailing }
+        }
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { [engine] _ in engine.shutDown() }
     }
@@ -69,6 +83,15 @@ final class Player {
     /// The position in seconds, right now.
     var position: Double { state.position(at: MIDIOutput.now) }
     var outputName: String? { devices.device(for: devices.main)?.name }
+
+    var outputProblem: OutputProblem? {
+        guard let outputName else { return devices.main.map { .notConnected($0.name) } ?? .notChosen }
+        if isSendFailing { return .notSending(outputName) }
+        if let second = devices.second, song?.sequence.usesSecondOutput == true, devices.device(for: second) == nil {
+            return .secondNotConnected(second.name)
+        }
+        return nil
+    }
 
     /// Loads a file and plays it from the start.
     func play(_ url: URL, _ analysis: FileAnalysis) {

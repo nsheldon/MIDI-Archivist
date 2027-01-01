@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @Bindable var library: FileLibrary
     let player: Player
+    @Bindable var opener: FileOpener
     @Bindable var translator: Translator
     @Environment(\.openWindow) private var openWindow
     /// Kept here so that the same tab stays open while moving from file to file.
@@ -16,10 +17,18 @@ struct ContentView: View {
                 SidebarRow(row: row, state: library.states[row.id], isPlaying: player.state.isPlaying && player.song?.url == row.url)
             }
             .contextMenu(forSelectionType: FileLibrary.Row.ID.self) { ids in
-                Button("Play") { play(ids.first) }
-                    .disabled(ids.first.flatMap(library.file) == nil)
+                if let row = ids.first.flatMap(library.row) {
+                    if !row.isFolder {
+                        Button("Play") { play(row.id) }.disabled(library.file(row.id) == nil)
+                    }
+                    Button("Show in Finder") { FileOpener.showInFinder(row.url) }
+                }
             } primaryAction: { ids in
-                play(ids.first)
+                if let app = opener.app, let row = ids.first.flatMap(library.row), !row.isFolder {
+                    opener.open(row.url, in: app)
+                } else {
+                    play(ids.first)
+                }
             }
             .safeAreaInset(edge: .top, spacing: 0) { FilterPanel(filter: $library.filter) }
             .safeAreaInset(edge: .bottom, spacing: 0) { SidebarFooter(library: library) }
@@ -73,6 +82,15 @@ struct ContentView: View {
             Button("OK") {}
         } message: {
             Text(library.notice ?? "")
+        }
+        .alert("Can\u{2019}t Open File", isPresented: Binding(get: { opener.problem != nil },
+                                                         set: { if !$0 { opener.problem = nil } })) {
+            if let file = opener.problem?.file {
+                Button("Show in Finder") { FileOpener.showInFinder(file) }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(opener.problem?.message ?? "")
         }
     }
 

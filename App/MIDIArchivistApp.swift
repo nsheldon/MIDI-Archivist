@@ -4,11 +4,12 @@ import SwiftUI
 struct MIDIArchivistApp: App {
     @State private var library = FileLibrary()
     @State private var player = Player()
+    @State private var opener = FileOpener()
     @State private var translator = Translator()
 
     var body: some Scene {
         Window("MIDI Archivist", id: "main") {
-            ContentView(library: library, player: player, translator: translator)
+            ContentView(library: library, player: player, opener: opener, translator: translator)
                 .frame(minWidth: 860, minHeight: 500)
         }
         .defaultSize(width: 1100, height: 720)
@@ -27,7 +28,7 @@ struct MIDIArchivistApp: App {
         .defaultPosition(.topTrailing)
         .windowResizability(.contentMinSize)
 
-        Settings { SettingsView(devices: player.devices) }
+        Settings { SettingsView(devices: player.devices, opener: opener) }
     }
 }
 

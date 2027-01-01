@@ -10,6 +10,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 - Open files or whole folders, with subfolders up to 6 levels deep, from the Open dialog or by dragging them onto the window.
 - Filter the list by standard, assumed standard, warnings and karaoke. The Advanced window also filters by length, notes, tempo, key, time signature, controllers, SysEx bytes, text and more.
 - Open many files with damaged or nonstandard data. A warning says what was repaired.
+- Double-click a file to play it, or choose another app in Settings to open it in. macOS only allows this for apps that say they open MIDI files. Control-click one to show it in the Finder.
 
 ### Details
 - Detects GM, GM2, Roland GS and Yamaha XG, and the oldest Sound Canvas or the lowest XG level that has every sound the song uses.
@@ -19,7 +20,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 - Decodes Japanese and accented text, and can translate titles and other text on macOS 15 or later.
 
 ### Player
-- Plays to any MIDI output, with a second output for files that use two ports.
+- Plays to any MIDI output, with a second output for files that use two ports. A warning says why a file can't be heard.
 - Mutes and solos tracks and channels, with lights that show which ones are sending MIDI. Option-click a channel to solo it.
 - Shows karaoke lyrics in time with the music.
 - Shows the text and pictures that songs send to the displays of Roland Sound Canvas and Yamaha MU modules.
@@ -33,7 +34,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 
 Open `MIDI Archivist.xcodeproj` in Xcode and press Run. To sign it with your own Apple account, choose your team under Signing & Capabilities.
 
-The first time you play a file, choose a MIDI output in Settings.
+Before you play a file, choose a MIDI output in the MIDI section of Settings.
 
 ## Project layout
 

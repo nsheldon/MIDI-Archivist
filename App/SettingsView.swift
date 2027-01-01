@@ -1,7 +1,107 @@
 import MIDIArchivistCore
 import SwiftUI
+import UniformTypeIdentifiers
+
+enum SettingsTab: String {
+    case general, midi
+
+    /// Where the chosen tab is saved, so that other windows can open Settings at a certain tab.
+    static let key = "SettingsTab"
+}
 
 struct SettingsView: View {
+    let devices: MIDIDevices
+    let opener: FileOpener
+    @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
+
+    var body: some View {
+        TabView(selection: $tab) {
+            GeneralSettings(opener: opener)
+                .tabItem { Label("General", systemImage: "gearshape") }
+                .tag(SettingsTab.general)
+            MIDISettings(devices: devices)
+                .tabItem { Label("MIDI", systemImage: "pianokeys") }
+                .tag(SettingsTab.midi)
+        }
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct GeneralSettings: View {
+    let opener: FileOpener
+    @State private var isChoosingApp = false
+
+    private enum Choice: Hashable { case builtIn, app(ExternalApp.ID), other }
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Double-clicking a file", selection: selection) {
+                    Text("Plays it in MIDI Archivist").tag(Choice.builtIn)
+                    Divider()
+                    ForEach(apps) { app in
+                        let location = opener.location(of: app)
+                        Label {
+                            Text(location == nil ? "\(app.name) (not found)" : "Opens it in \(app.name)")
+                        } icon: {
+                            if let location { Image(nsImage: Self.icon(location)) }
+                        }
+                        .tag(Choice.app(app.id))
+                    }
+                    Divider()
+                    Text("Other App\u{2026}").tag(Choice.other)
+                }
+            } footer: {
+                if let app = opener.app, !opener.isSuggested(app), opener.location(of: app) != nil {
+                    SettingsNote("\(app.name) doesn\u{2019}t say that it opens MIDI files, so macOS may not let "
+                        + "MIDI Archivist send files to it.")
+                } else {
+                    SettingsNote("The list has the apps that say they open MIDI files. Choose Other App to use another one.")
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { opener.refreshSuggestions() }
+        .fileImporter(isPresented: $isChoosingApp, allowedContentTypes: [.applicationBundle]) { result in
+            if case .success(let url) = result {
+                let isScoped = url.startAccessingSecurityScopedResource()
+                opener.choose(url)
+                if isScoped { url.stopAccessingSecurityScopedResource() }
+            }
+        }
+        .fileDialogDefaultDirectory(URL(filePath: "/Applications"))
+        .fileDialogMessage("Choose the app that opens a file when you double-click it.")
+        .fileDialogConfirmationLabel("Choose")
+    }
+
+    /// The suggestions, and the chosen app if it isn't one of them.
+    private var apps: [ExternalApp] {
+        guard let app = opener.app else { return opener.suggestions }
+        guard opener.isSuggested(app) else { return opener.suggestions + [app] }
+        return opener.suggestions.map { app.isSame(as: $0) ? app : $0 }
+    }
+
+    private var selection: Binding<Choice> {
+        Binding {
+            opener.app.map { .app($0.id) } ?? .builtIn
+        } set: { choice in
+            switch choice {
+            case .builtIn: opener.app = nil
+            case .app(let id): opener.app = apps.first { $0.id == id }
+            case .other: isChoosingApp = true
+            }
+        }
+    }
+
+    private static func icon(_ app: URL) -> NSImage {
+        let icon = NSWorkspace.shared.icon(forFile: app.path(percentEncoded: false))
+        icon.size = NSSize(width: 16, height: 16)
+        return icon
+    }
+}
+
+struct MIDISettings: View {
     @Bindable var devices: MIDIDevices
 
     var body: some View {
@@ -9,22 +109,16 @@ struct SettingsView: View {
             Section {
                 picker("MIDI output", $devices.main, none: "None")
             } footer: {
-                note("The synth or sound module that plays your files.")
+                SettingsNote("The synth or sound module that plays your files.")
             }
             Section {
                 picker("Second port", $devices.second, none: "Same as MIDI output")
             } footer: {
-                note("Some files use two MIDI ports to play more than 16 channels. "
+                SettingsNote("Some files use two MIDI ports to play more than 16 channels. "
                     + "Choose another output here if your synth has a second port.")
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func note(_ text: String) -> some View {
-        Text(text).font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func picker(_ title: String, _ choice: Binding<MIDIDevices.Choice?>, none: String) -> some View {
@@ -40,5 +134,16 @@ struct SettingsView: View {
                 Text("\(missing.name) (not connected)").tag(Optional(missing))
             }
         }
+    }
+}
+
+private struct SettingsNote: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text).font(.callout).foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
     }
 }

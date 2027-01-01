@@ -16,6 +16,7 @@ struct PlayerView: View {
             if let song = player.song {
                 VStack(spacing: 10) {
                     header(song)
+                    if let problem = player.outputProblem { OutputWarning(problem: problem) }
                     if let display = song.display {
                         SoundCanvasView(player: player, display: display, activity: song.activity)
                     }
@@ -53,25 +54,57 @@ struct PlayerView: View {
     private func header(_ song: Player.Song) -> some View {
         VStack(spacing: 2) {
             Text(song.name).font(.headline).lineLimit(1).truncationMode(.middle).help(song.name)
-            HStack(spacing: 4) {
-                if let second = player.devices.second, song.sequence.usesSecondOutput,
-                   player.outputName != nil, player.devices.device(for: second) == nil {
-                    Label("The second port, \(second.name), isn\u{2019}t connected.", systemImage: "exclamationmark.triangle")
-                    SettingsLink { Text("Settings\u{2026}") }
-                } else if let output = player.outputName {
-                    Text(output).foregroundStyle(.secondary)
-                } else if let missing = player.devices.main {
-                    Label("\(missing.name) isn\u{2019}t connected.", systemImage: "exclamationmark.triangle")
-                    SettingsLink { Text("Settings\u{2026}") }
-                } else {
-                    Label("Choose a MIDI output to hear this file.", systemImage: "exclamationmark.triangle")
-                    SettingsLink { Text("Settings\u{2026}") }
-                }
-            }
-            .font(.callout)
-            .controlSize(.small)
+            if let output = player.outputName { Text(output).font(.callout).foregroundStyle(.secondary) }
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+/// Says why the song can't be heard, and opens the MIDI settings.
+struct OutputWarning: View {
+    let problem: Player.OutputProblem
+    @AppStorage(SettingsTab.key) private var settingsTab = SettingsTab.general
+    @Environment(\.openSettings) private var openSettings
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .symbolRenderingMode(.multicolor)
+                .font(.title2)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).fontWeight(.semibold)
+                Text(advice).font(.callout).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button("MIDI Settings\u{2026}") {
+                settingsTab = .midi
+                openSettings()
+            }
+        }
+        .padding(10)
+        .background(.yellow.opacity(0.18), in: .rect(cornerRadius: 8))
+        .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.yellow.opacity(0.5)) }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var title: String {
+        switch problem {
+        case .notChosen: "No MIDI output is selected"
+        case .notConnected(let name): "\(name) isn\u{2019}t connected"
+        case .notSending(let name): "MIDI isn\u{2019}t reaching \(name)"
+        case .secondNotConnected(let name): "The second port, \(name), isn\u{2019}t connected"
+        }
+    }
+
+    private var advice: String {
+        switch problem {
+        case .notChosen: "Choose the synth or app that should play this file."
+        case .notConnected: "Connect it, or choose another output."
+        case .notSending: "Restart the device or app, or choose another output."
+        case .secondNotConnected: "Some parts of this song won\u{2019}t be heard."
+        }
     }
 }
 
