@@ -81,6 +81,31 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
         #expect(!filter.isActive)
     }
 
+    @Test func textFindsFileNames() {
+        func matches(_ text: String, _ name: String) -> Bool {
+            var filter = FileFilter()
+            filter.text = text
+            return filter.matches(gm, fileName: name)
+        }
+        #expect(matches("funk", "FUNKHARD.MID"))
+        #expect(matches("funkhard.mid", "FUNKHARD.MID"))
+        #expect(!matches("jazz", "FUNKHARD.MID"))
+        #expect(!matches("mid", "FUNKHARD.MID"))
+        #expect(matches("mid", "Midnight.mid"))
+        // The Finder can store accents as separate characters.
+        #expect(matches("caf\u{E9}", "Cafe\u{301}.mid"))
+    }
+
+    /// The Advanced button only has a mark for rules that the sidebar doesn't show.
+    @Test func textIsNotAnAdvancedRule() {
+        var filter = FileFilter()
+        filter.text = "piano"
+        #expect(filter.isActive)
+        #expect(!filter.hasAdvancedRules)
+        filter.controllers = [7]
+        #expect(filter.hasAdvancedRules)
+    }
+
     @Test func fileProperties() {
         // One 4/4 measure at 120 BPM lasts 2 seconds.
         #expect(matches(gm) { $0.duration.minimum = 2; $0.duration.maximum = 2 })

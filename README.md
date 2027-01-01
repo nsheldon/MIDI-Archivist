@@ -8,7 +8,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 
 ### Files
 - Open files or whole folders, with subfolders up to 6 levels deep, from the Open dialog or by dragging them onto the window.
-- Filter the list by standard, assumed standard, warnings and karaoke. The Advanced window also filters by length, notes, tempo, key, time signature, controllers, SysEx bytes, text and more.
+- Filter the list by standard, assumed standard, warnings and karaoke. Search for text in file names, lyrics, track names and patch names. The Advanced window also filters by length, notes, tempo, key, time signature, controllers, SysEx bytes and more.
 - Open many files with damaged or nonstandard data. A warning says what was repaired.
 - Double-click a file to play it, or choose another app in Settings to open it in. macOS only allows this for apps that say they open MIDI files. Control-click one to show it in the Finder.
 

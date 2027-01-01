@@ -11,19 +11,28 @@ struct FileDetailView: View {
     let loaded: FileLibrary.LoadedFile
     let translator: Translator
     @Binding var tab: DetailTab
+    /// Tabs that were opened stay in the view, to keep their selection and scroll position.
+    @State private var openedTabs: Set<DetailTab> = []
 
     private var analysis: FileAnalysis { loaded.analysis }
 
     var body: some View {
-        TabView(selection: $tab) {
-            ForEach(DetailTab.allCases, id: \.self) { tab in
-                content(tab)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .tabItem { Text(tab.rawValue) }
-                    .tag(tab)
+        VStack(spacing: 8) {
+            TabBar(selection: $tab)
+            ZStack {
+                ForEach(DetailTab.allCases.filter { $0 == tab || openedTabs.contains($0) }, id: \.self) { item in
+                    content(item)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .opacity(item == tab ? 1 : 0)
+                        .disabled(item != tab)
+                        .allowsHitTesting(item == tab)
+                        .accessibilityHidden(item != tab)
+                }
             }
         }
         .padding([.horizontal, .bottom], 12)
+        .padding(.top, 8)
+        .onChange(of: tab, initial: true) { openedTabs.insert(tab) }
     }
 
     @ViewBuilder private func content(_ tab: DetailTab) -> some View {

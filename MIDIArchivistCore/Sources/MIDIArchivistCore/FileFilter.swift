@@ -89,19 +89,21 @@ public struct FileFilter: Sendable, Equatable {
 
     public var isActive: Bool { self != FileFilter() }
 
-    /// Whether any rule is set besides the standards, assumed standard, warnings and karaoke.
+    /// Whether any rule is set besides the ones in the sidebar: standards, assumed standard, warnings, karaoke and text.
     public var hasAdvancedRules: Bool {
         var basic = FileFilter()
         basic.standards = standards
         basic.assumedStandard = assumedStandard
         basic.warnings = warnings
         basic.karaoke = karaoke
+        basic.text = text
         return self != basic
     }
 
     // MARK: Matching
 
-    public func matches(_ analysis: FileAnalysis) -> Bool {
+    /// The text rule looks in the file name too.
+    public func matches(_ analysis: FileAnalysis, fileName: String = "") -> Bool {
         matchesSounds(analysis.sounds)
             && warnings.allows(!analysis.warnings.isEmpty)
             && karaoke.allows(analysis.karaoke != nil)
@@ -109,7 +111,7 @@ public struct FileFilter: Sendable, Equatable {
             && matchesTiming(analysis.details)
             && matchesEvents(analysis.statistics)
             && matchesSysEx(analysis.details)
-            && matchesText(analysis)
+            && matchesText(analysis, fileName)
     }
 
     private func matchesSounds(_ sounds: SoundAnalysis) -> Bool {
@@ -166,11 +168,14 @@ public struct FileFilter: Sendable, Equatable {
         }
     }
 
-    private func matchesText(_ analysis: FileAnalysis) -> Bool {
+    private func matchesText(_ analysis: FileAnalysis, _ fileName: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         func isFound(in string: String?) -> Bool { string?.range(of: text, options: .caseInsensitive) != nil }
         let details = analysis.details
+        // Without a dot, leave out the extension, or "mid" would find every file.
+        let name = text.contains(".") ? fileName : (fileName as NSString).deletingPathExtension
         return text.isEmpty
+            || isFound(in: name)
             || isFound(in: details.copyright)
             || details.tracks.contains { track in
                 isFound(in: track.name) || (track.instruments + track.programNames + track.devices).contains(where: isFound)

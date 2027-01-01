@@ -50,7 +50,7 @@ struct AdvancedFilterView: View {
                     presence("Per-note aftertouch", $draft.polyAftertouch)
                 }
                 Section("Search") {
-                    TextField("Text", text: $draft.text, prompt: Text("Lyrics, track names, patch names\u{2026}"))
+                    TextField("Text", text: $draft.text, prompt: Text("File names, lyrics, patch names\u{2026}"))
                     field("SysEx bytes", $draft.sysEx.nonEmpty, prompt: "41 10 42", read: FileFilter.bytes) {
                         $0.map { ($0 < 16 ? "0" : "") + String($0, radix: 16, uppercase: true) }.joined(separator: " ")
                     }

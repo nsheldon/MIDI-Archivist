@@ -25,8 +25,9 @@ struct FilterPanel: View {
                 Button { isAdvancedPresented = true } label: {
                     Text(filter.hasAdvancedRules ? "Advanced \u{25CF}" : "Advanced\u{2026}").fixedSize()
                 }
-                .help(filter.hasAdvancedRules ? "Advanced filters are on" : "Filter by length, notes, tempo, text and more")
+                .help(filter.hasAdvancedRules ? "Advanced filters are on" : "Filter by length, notes, tempo and more")
             }
+            SearchField(text: $filter.text, prompt: "Search file names, text and lyrics")
         }
         .toggleStyle(.button)
         .controlSize(.small)
