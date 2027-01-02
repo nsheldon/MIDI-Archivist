@@ -313,12 +313,24 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
         #expect(!matches(song) { $0.created = bounds(nil, "1996"); $0.modified = bounds(nil, "1995") })
     }
 
+    @Test func matchesOfAKind() {
+        func match(_ kind: SongMatch.Kind, isDismissed: Bool = false) -> SongMatch {
+            SongMatch(id: 2, kind: kind, evidence: .sharedNotes(80), isDismissed: isDismissed)
+        }
+        var song = song([(nil, nil)])
+        song.matches = [match(.related), match(.probablySame, isDismissed: true)]
+        #expect(matches(song) { $0.duplicates = [.related] } && matches(song) { $0.duplicates = [.derivative, .related] })
+        #expect(!matches(song) { $0.duplicates = [.probablySame] } && !matches(song) { $0.duplicates = [.none] })
+        song.matches = [match(.derivative, isDismissed: true)]
+        #expect(matches(song) { $0.duplicates = [.none] } && !matches(song) { $0.duplicates = [.derivative] })
+    }
+
     @Test func exactCopies() {
         let one = song([(nil, nil)]), two = song([(nil, nil), (nil, nil)])
-        #expect(matches(two) { $0.exactCopies = .required } && !matches(one) { $0.exactCopies = .required })
-        #expect(matches(one) { $0.exactCopies = .excluded } && !matches(two) { $0.exactCopies = .excluded })
+        #expect(matches(two) { $0.duplicates = [.exactCopies] } && !matches(one) { $0.duplicates = [.exactCopies] })
+        #expect(matches(one) { $0.duplicates = [.none] } && !matches(two) { $0.duplicates = [.none] })
         var filter = FileFilter()
-        filter.exactCopies = .required
+        filter.duplicates = [.exactCopies]
         #expect(filter.hasAdvancedRules)
     }
 }

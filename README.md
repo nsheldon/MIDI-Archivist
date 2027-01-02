@@ -12,6 +12,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 - Browse by genre, sub-genre and album in columns above the file list, which scroll sideways as in the Finder. "None" in the Genre column shows the files that have no genre yet.
 - Drag files from the list to the Finder, which copies them, or to another app, which opens the file itself. This also works with apps that macOS doesn't let MIDI Archivist open files in.
 - Exact copies become one entry that remembers where every copy is, with its dates.
+- Find other files with the same music, whatever their names are. The Archive tab lists files that are probably the same, related versions such as excerpts and other arrangements, and possible derivative works, which share a melody in any key, or lyrics. You can mark two files as not related. Nothing is merged or removed by itself.
 - Write down details in the Archive tab: writers, performers, publisher, year, keywords, rating, the instruments a file needs and more, with formatted notes. The title, copyright and language come from the file until you change them. It also shows when the original file, and each exact copy of it, was created and modified.
 - Rename, merge or delete keywords in the Keywords window (Window > Keywords), and show the files that have one.
 - Select several files to edit them together, or drag them onto a genre, sub-genre or album. Control-click one of those to rename it or merge it with another. The library's folders change to match, and Undo works for all of this.
@@ -20,7 +21,7 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 - The library is one document that opens with a double-click. Inside it are an SQLite database and the files, in folders by genre and album.
 
 ### Files
-- Filter the list by standard, assumed standard, warnings, karaoke and the "needs review" mark. Search for text in file names, lyrics, track names, patch names, and your own details and notes. The Advanced window also filters by any detail, year, rating, date added, last played, the dates of the original files, whether exact copies were found, length, notes, tempo, key, time signature, controllers, SysEx bytes and more.
+- Filter the list by standard, assumed standard, warnings, karaoke and the "needs review" mark. Search for text in file names, lyrics, track names, patch names, and your own details and notes. The Advanced window also filters by any detail, year, rating, date added, last played, the dates of the original files, duplicates, length, notes, tempo, key, time signature, controllers, SysEx bytes and more.
 - Open many files with damaged or nonstandard data. A warning says what was repaired.
 - Double-click a file to play it, or choose another app in Settings to open it in. macOS only allows this for apps that say they open MIDI files. Control-click one to show it in the Finder or remove it from the library.
 

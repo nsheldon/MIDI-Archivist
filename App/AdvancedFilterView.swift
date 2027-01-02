@@ -52,12 +52,10 @@ struct AdvancedFilterView: View {
                     }
                     dates("File created", $draft.created)
                     dates("File modified", $draft.modified)
-                    Picker("Duplicates", selection: $draft.exactCopies) {
-                        Text("Any").tag(FileFilter.Presence.any)
-                        Text("Exact copies found").tag(FileFilter.Presence.required)
-                        Text("No exact copies").tag(FileFilter.Presence.excluded)
-                    }
-                    .help("Exact copies are one file in the list. The Archive tab shows where each of them is.")
+                    choices("Duplicates", [(.exactCopies, "Exact"), (.probablySame, "Probable"), (.related, "Related"),
+                                           (.derivative, "Derivative"), (.none, "None")], $draft.duplicates)
+                        .help("Files with exact copies, with matches of these kinds in the library, or with neither. "
+                            + "The Archive tab lists them.")
                 }
                 Section("File") {
                     bounds("Length", $draft.duration, prompt: "m:ss", read: FileFilter.duration, write: Self.duration)

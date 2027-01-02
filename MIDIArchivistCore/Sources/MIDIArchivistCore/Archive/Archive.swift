@@ -79,6 +79,9 @@ public actor Archive {
         let version = try database.rows("PRAGMA user_version") { $0.int(0) }.first ?? 0
         if version > ArchiveSchema.version { throw ArchiveError.newerVersion(url.lastPathComponent) }
         if version < 1 { throw ArchiveError.notALibrary(url.lastPathComponent) }
+        if version < ArchiveSchema.version {
+            try database.transaction { for upgrade in ArchiveSchema.upgrades[(version - 1)...] { try database.script(upgrade) } }
+        }
         let archive = try Archive(url, database)
         try await archive.recover()
         return archive
@@ -131,6 +134,7 @@ public actor Archive {
         let data: Data
         let hash: Data
         let facts: SongFacts
+        let fingerprint: MusicFingerprint
         let created: Date?
         let modified: Date?
 
@@ -144,7 +148,9 @@ public actor Archive {
             if let size = values.fileSize { try MIDIFile.checkSize(size) }
             data = try Data(contentsOf: file.url)
             hash = Data(SHA256.hash(data: data))
-            facts = SongFacts(FileAnalysis(try MIDIFile(data: data)))
+            let midi = try MIDIFile(data: data), analysis = FileAnalysis(midi)
+            facts = SongFacts(analysis)
+            fingerprint = MusicFingerprint(midi, lyrics: analysis.lyrics?.text)
             created = values.creationDate
             modified = values.contentModificationDate
         }
@@ -194,6 +200,7 @@ public actor Archive {
     private func save(_ contents: Contents, asNewContentsOf id: Int64) throws {
         try database.run("UPDATE song SET hash = ?, byte_count = ? WHERE id = ?", contents.hash, contents.data.count, id)
         try database.save(contents.facts, for: id)
+        try database.save(contents.fingerprint, for: id)
     }
 
     /// Reads and analyzes files at the same time, and returns them in order.
@@ -307,6 +314,7 @@ public actor Archive {
             place(&details, contents.file, &spelling)
             id = try database.insertSong(hash: contents.hash, fileName: contents.file.url.lastPathComponent, byteCount: contents.data.count,
                                          date: .now, facts: contents.facts, details: details)
+            try database.save(contents.fingerprint, for: id)
             report.added.append(id)
         }
         // The permission can be for the file, or for any folder around it.
@@ -441,12 +449,20 @@ public actor Archive {
     }
 
     /// Reads the library's copies of songs again if they were analyzed by an older version of the app.
-    public func analyzeOutdated() throws {
-        let ids = try database.rows("SELECT id FROM song WHERE facts_version < ?", SongFacts.currentVersion) { $0.int64(0) }
-        for id in ids {
-            guard let song = try database.songs(id).first, let source = file(of: song),
-                  let contents = try? Contents(ImportPlan.File(source)) else { continue }
-            try database.transaction { try database.save(contents.facts, for: id) }
+    public func analyzeOutdated() async throws {
+        let songs = try database.rows("SELECT id, path FROM song WHERE facts_version < ? AND path IS NOT NULL", SongFacts.currentVersion) {
+            (id: $0.int64(0), file: ImportPlan.File(file($0.string(1))))
+        }
+        for start in stride(from: 0, to: songs.count, by: 50) {
+            let batch = songs[start..<min(start + 50, songs.count)]
+            let results = await Self.read(batch.map(\.file))
+            try database.transaction {
+                for (song, result) in zip(batch, results) {
+                    guard let contents = try? result.get() else { continue }
+                    try database.save(contents.facts, for: song.id)
+                    try database.save(contents.fingerprint, for: song.id)
+                }
+            }
         }
     }
 
@@ -456,6 +472,45 @@ public actor Archive {
         guard let song = try database.songs(id).first else { return }
         if song.hash != contents.hash { try checkIsNew(contents.hash) }
         try database.transaction { try save(contents, asNewContentsOf: id) }
+    }
+
+    // MARK: Matching
+
+    /// Looks for songs with the same music if there are new ones. Returns whether there were any.
+    public func updateMatches() async throws -> Bool {
+        while try !database.rows("SELECT 1 FROM fingerprint WHERE is_compared = 0 LIMIT 1", read: { _ in }).isEmpty {
+            let hashes = try hashesOfSongs()
+            let songs = try database.rows("SELECT id, file_name, file_title, duration, data FROM song JOIN fingerprint ON song_id = id") { row in
+                MusicFingerprint(row.data(4)).map {
+                    SongMatcher.Input(id: row.int64(0), fileName: (row.string(1) as NSString).deletingPathExtension,
+                                      title: row.optional(2, SQLiteDatabase.Row.string), duration: row.double(3), fingerprint: $0)
+                }
+            }
+            let pairs = try await Self.pairs(songs.compactMap(\.self))
+            try Task.checkCancellation()
+            // Start again if the library changed in the meantime.
+            guard try hashes == hashesOfSongs() else { continue }
+            try database.transaction {
+                try database.run("DELETE FROM song_match")
+                for pair in pairs { try database.save(pair) }
+                try database.run("UPDATE fingerprint SET is_compared = 1")
+            }
+            return true
+        }
+        return false
+    }
+
+    private func hashesOfSongs() throws -> [Data] { try database.rows("SELECT hash FROM song ORDER BY id") { $0.data(0) } }
+
+    private nonisolated static func pairs(_ songs: [SongMatcher.Input]) async throws -> [SongMatcher.Pair] { try SongMatcher.pairs(songs) }
+
+    /// Remembers that two songs aren't related, or forgets it.
+    public func setDismissed(_ isDismissed: Bool, _ a: Song.ID, _ b: Song.ID) throws {
+        if isDismissed {
+            try database.run("INSERT OR IGNORE INTO dismissed_match VALUES (?, ?)", min(a, b), max(a, b))
+        } else {
+            try database.run("DELETE FROM dismissed_match WHERE first_id = ? AND second_id = ?", min(a, b), max(a, b))
+        }
     }
 
     // MARK: Moving files

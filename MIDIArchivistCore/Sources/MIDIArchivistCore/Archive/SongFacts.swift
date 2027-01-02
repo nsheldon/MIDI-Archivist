@@ -1,7 +1,7 @@
 /// What the filters and the search use about a file. The library stores it, so that files don't have to be read again.
 public struct SongFacts: Sendable, Equatable {
     /// Raise this when the analysis finds something new, so that the library reads its files again.
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public struct Range<Value: Sendable & Equatable>: Sendable, Equatable {
         public var low: Value

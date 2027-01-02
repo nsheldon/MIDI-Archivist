@@ -43,6 +43,7 @@ struct ArchiveTab: View {
                 }
             }
             if songs.count == 1, songs[0].locations.count > 1 { copies }
+            if songs.count == 1, !songs[0].matches.isEmpty { MatchSection(library: library, song: songs[0]) }
             Section("Organizing") {
                 row(.keywords, prompt: "Put commas between keywords", suggestions: library.keywords)
                 LabeledContent("Rating") {

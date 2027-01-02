@@ -121,6 +121,28 @@ extension FileLibrary {
     }
 
     private func registerUndo(_ details: [Song.ID: ArchiveDetails], _ name: String, _ followed: [Song.ID]) {
+        registerUndo(name) { library in
+            // Redo must be registered right away, before the change is made.
+            library.registerUndo(library.details(of: details.keys), name, followed)
+            library.edit(Array(details.keys), name, following: followed, isUndo: true) { try await $0.restore(details) }
+        }
+    }
+
+    /// Says that two songs aren't related, or takes that back.
+    func setDismissed(_ isDismissed: Bool, _ a: Song.ID, _ b: Song.ID) {
+        commitEdits()
+        enqueueEdit { [self] archive in
+            do {
+                try await archive.setDismissed(isDismissed, a, b)
+            } catch {
+                notice = Notice(title: "Can\u{2019}t Save Changes", message: error.localizedDescription)
+            }
+            await reload()
+        }
+        registerUndo("Change Match") { $0.setDismissed(!isDismissed, a, b) }
+    }
+
+    private func registerUndo(_ name: String, _ action: @escaping @MainActor @Sendable (FileLibrary) -> Void) {
         guard let undoManager else { return }
         // Edits finish after the event that started them, and the undo manager would join them with the next one.
         let isAlone = undoManager.groupingLevel == 0
@@ -137,9 +159,7 @@ extension FileLibrary {
         undoManager.registerUndo(withTarget: self) { library in
             MainActor.assumeIsolated {
                 library.commitEdits()
-                // Redo must be registered right away, before the change is made.
-                library.registerUndo(library.details(of: details.keys), name, followed)
-                library.edit(Array(details.keys), name, following: followed, isUndo: true) { try await $0.restore(details) }
+                action(library)
             }
         }
         undoManager.setActionName(name)

@@ -28,6 +28,8 @@ public struct Song: Sendable, Equatable, Identifiable {
     /// The notes without their formatting.
     public let notes: String
     public let locations: [Location]
+    /// Other songs that may have the same music. The closest ones come first.
+    public var matches: [SongMatch] = []
 
     // The user's text if there is any, or else what the file says.
     public var title: String { details.title ?? facts.title ?? "" }
@@ -37,6 +39,6 @@ public struct Song: Sendable, Equatable, Identifiable {
 
     func with(_ details: ArchiveDetails) -> Song {
         Song(id: id, fileName: fileName, hash: hash, byteCount: byteCount, dateAdded: dateAdded, lastPlayed: lastPlayed,
-             libraryPath: libraryPath, facts: facts, details: details, notes: notes, locations: locations)
+             libraryPath: libraryPath, facts: facts, details: details, notes: notes, locations: locations, matches: matches)
     }
 }

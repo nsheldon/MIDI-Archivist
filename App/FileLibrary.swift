@@ -102,6 +102,7 @@ final class FileLibrary {
     private var openTask: Task<Void, Never>?
     private var showTask: Task<Void, Never>?
     private var analyzeTask: Task<Void, Never>?
+    private var matchTask: Task<Void, Never>?
     private var importTask: Task<Void, Never>?
     private var jobs: [ImportJob] = []
     /// Files that arrived from the Finder, or before a library was open.
@@ -162,6 +163,7 @@ final class FileLibrary {
                 phase = .open
                 show(songs)
                 findMissing()
+                findMatches()
                 if !received.isEmpty { importReceived() }
             } catch {
                 if isScoped { url.stopAccessingSecurityScopedResource() }
@@ -177,6 +179,8 @@ final class FileLibrary {
         showTask?.cancel()
         analyzeTask?.cancel()
         analyzeTask = nil
+        matchTask?.cancel()
+        matchTask = nil
         undoManager?.removeAllActions(withTarget: self)
         await originals?.close()
         dragged.forEach { $0.stopAccessingSecurityScopedResource() }
@@ -238,7 +242,10 @@ final class FileLibrary {
         guard let archive else { return }
         do {
             let songs = try await archive.songs()
-            if archive === self.archive { show(Self.sorted(songs), following: selection.isSubset(of: followed) ? followed : []) }
+            if archive === self.archive {
+                show(Self.sorted(songs), following: selection.isSubset(of: followed) ? followed : [])
+                findMatches()
+            }
         } catch {
             notice = Notice(title: "Can\u{2019}t Read Library", message: error.localizedDescription)
         }
@@ -274,13 +281,23 @@ final class FileLibrary {
         if !selection.isSubset(of: visible) { selection.formIntersection(visible) }
     }
 
-    /// Selects songs, and makes sure that they are in the list.
-    private func reveal(_ ids: [Song.ID]) {
+    struct Reveal: Equatable {
+        let song: Song.ID
+        /// Makes each one different, so that the list scrolls again to the same song.
+        let id = UUID()
+    }
+
+    /// The song that the list should scroll to.
+    private(set) var revealed: Reveal?
+
+    /// Selects songs, and makes sure that they are in the list and can be seen.
+    func reveal(_ ids: [Song.ID]) {
         if !Set(ids).isSubset(of: Set(browser.songs.map(\.id))) {
             place = LibraryBrowser.Place()
             if let matches, !matches.isSuperset(of: ids) { filter = FileFilter() }
         }
         selection = Set(ids)
+        revealed = visibleSongs.first { selection.contains($0.id) }.map { Reveal(song: $0.id) }
     }
 
     private func showSelection() {
@@ -321,6 +338,7 @@ final class FileLibrary {
             if let new = try? await archive.song(song.id) {
                 song = new
                 replace(new)
+                findMatches()
             }
         }
         return Shown(song: song, url: url, state: state)
@@ -356,6 +374,17 @@ final class FileLibrary {
                 if await originals.analyzeOutdated(songs, search.found), originals === self.originals { await reload() }
                 if !Task.isCancelled { analyzeTask = nil }
             }
+        }
+    }
+
+    /// Compares the music of all songs if there are new ones.
+    private func findMatches() {
+        guard let archive, matchTask == nil else { return }
+        matchTask = Task {
+            let hasNew = (try? await archive.updateMatches()) ?? false
+            if Task.isCancelled { return }
+            matchTask = nil
+            if hasNew { await reload() }
         }
     }
 

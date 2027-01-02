@@ -105,6 +105,15 @@ struct ContentView: View {
     }
 
     private var fileList: some View {
+        ScrollViewReader { reader in
+            songList.onChange(of: library.revealed) { _, revealed in
+                // The list may still have to add the song, if a filter was hiding it.
+                if let revealed { Task { reader.scrollTo(revealed.song) } }
+            }
+        }
+    }
+
+    private var songList: some View {
         List(library.visibleSongs, selection: $library.selection) { song in
             SidebarRow(song: song, isMissing: library.missing.contains(song.id),
                        isPlaying: player.state.isPlaying && library.playedSong(player.song?.url) == song.id)

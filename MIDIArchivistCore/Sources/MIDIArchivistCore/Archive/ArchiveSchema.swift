@@ -1,9 +1,40 @@
 import Foundation
 
 enum ArchiveSchema {
-    static let version = 1
+    static var version: Int { upgrades.count + 1 }
+    /// Everything for a new library.
+    static var sql: String { ([first] + upgrades).joined(separator: "\n") }
 
-    static let sql = """
+    /// What each version adds to the one before, starting with version 2.
+    static let upgrades = ["""
+        CREATE TABLE fingerprint (
+            song_id INTEGER PRIMARY KEY REFERENCES song(id) ON DELETE CASCADE,
+            is_compared INTEGER NOT NULL DEFAULT 0,
+            data BLOB NOT NULL
+        );
+
+        CREATE TABLE song_match (
+            first_id INTEGER NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+            second_id INTEGER NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+            kind INTEGER NOT NULL,
+            evidence TEXT NOT NULL,
+            amount INTEGER NOT NULL,
+            is_transposed INTEGER NOT NULL,
+            PRIMARY KEY (first_id, second_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX song_match_second ON song_match(second_id);
+
+        CREATE TABLE dismissed_match (
+            first_id INTEGER NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+            second_id INTEGER NOT NULL REFERENCES song(id) ON DELETE CASCADE,
+            PRIMARY KEY (first_id, second_id)
+        ) WITHOUT ROWID;
+        CREATE INDEX dismissed_match_second ON dismissed_match(second_id);
+
+        PRAGMA user_version = 2;
+        """]
+
+    private static let first = """
         CREATE TABLE song (
             id INTEGER PRIMARY KEY,
             hash BLOB NOT NULL UNIQUE,
@@ -120,7 +151,7 @@ enum ArchiveSchema {
         );
         CREATE INDEX location_song ON location(song_id);
 
-        PRAGMA user_version = \(version);
+        PRAGMA user_version = 1;
         """
 }
 
@@ -210,6 +241,43 @@ extension SQLiteDatabase {
         }
     }
 
+    func save(_ fingerprint: MusicFingerprint, for id: Int64) throws {
+        try run("INSERT OR REPLACE INTO fingerprint (song_id, data) VALUES (?, ?)", id, fingerprint.data)
+    }
+
+    func save(_ pair: SongMatcher.Pair) throws {
+        let (evidence, amount, isTransposed) = switch pair.evidence {
+        case .sameNotes: ("notes", 100, false)
+        case .sharedNotes(let percent): ("patterns", percent, false)
+        case .melody(let count, let isTransposed, let hasSameName): (hasSameName ? "name and melody" : "melody", count, isTransposed)
+        case .lyrics(let percent): ("lyrics", percent, false)
+        }
+        try run("INSERT INTO song_match VALUES (?, ?, ?, ?, ?, ?)", pair.first, pair.second, pair.kind.rawValue, evidence, amount, isTransposed)
+    }
+
+    /// The matches of one song or of all songs, by the song's ID.
+    private func matches(_ id: Int64?) throws -> [Int64: [SongMatch]] {
+        var matches: [Int64: [SongMatch]] = [:]
+        _ = try rows("""
+            SELECT first_id, second_id, kind, evidence, amount, is_transposed, EXISTS (SELECT 1 FROM dismissed_match
+                WHERE dismissed_match.first_id = song_match.first_id AND dismissed_match.second_id = song_match.second_id)
+            FROM song_match \(id == nil ? "" : "WHERE first_id = ?1 OR second_id = ?1") ORDER BY kind, amount DESC, first_id, second_id
+            """, values: [id].compactMap { $0 }) { row in
+            guard let kind = SongMatch.Kind(rawValue: row.int(2)) else { return }
+            let amount = row.int(4), evidence: SongMatch.Evidence
+            switch row.string(3) {
+            case "notes": evidence = .sameNotes
+            case "patterns": evidence = .sharedNotes(amount)
+            case "lyrics": evidence = .lyrics(amount)
+            case let name: evidence = .melody(amount, isTransposed: row.bool(5), hasSameName: name == "name and melody")
+            }
+            for (song, other) in [(row.int64(0), row.int64(1)), (row.int64(1), row.int64(0))] where id == nil || song == id {
+                matches[song, default: []].append(SongMatch(id: other, kind: kind, evidence: evidence, isDismissed: row.bool(6)))
+            }
+        }
+        return matches
+    }
+
     func removeUnusedKeywords() throws {
         try run("DELETE FROM keyword WHERE id NOT IN (SELECT keyword_id FROM song_keyword)")
     }
@@ -244,6 +312,7 @@ extension SQLiteDatabase {
                 dateAdded: $0.date(6)))
         }
 
+        let matches = try matches(id)
         return try rows("""
             SELECT id, file_name, byte_count, date_added, last_played, path,
                 facts_version, format, is_smpte, duration, track_count, standard, is_standard_assumed, sound_canvas, xg_level,
@@ -293,7 +362,7 @@ extension SQLiteDatabase {
             details.keywords = keywords[id] ?? []
             return Song(id: id, fileName: row.string(1), hash: row.data(52), byteCount: row.int(2), dateAdded: row.date(3),
                         lastPlayed: row.optional(4, SQLiteDatabase.Row.date), libraryPath: text(5), facts: facts, details: details,
-                        notes: notes[id] ?? "", locations: locations[id] ?? [])
+                        notes: notes[id] ?? "", locations: locations[id] ?? [], matches: matches[id] ?? [])
         }
     }
 }

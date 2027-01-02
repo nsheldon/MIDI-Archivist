@@ -112,8 +112,14 @@ public struct FileFilter: Sendable, Equatable {
     /// When the original file was created and last modified. One exact copy of it has to match both.
     public var created = Bounds<PartialDate>()
     public var modified = Bounds<PartialDate>()
-    /// Whether exact copies of the file were found in more than one place.
-    public var exactCopies = Presence.any
+    public enum Duplicates: Sendable, CaseIterable {
+        /// The same file was found in more than one place.
+        case exactCopies
+        case probablySame, related, derivative
+        case none
+    }
+    /// A song matches if it has one of these. Matches that the user dismissed don't count.
+    public var duplicates: Set<Duplicates> = []
 
     public struct Meter: Sendable, Equatable {
         public var numerator: Int
@@ -145,7 +151,7 @@ public struct FileFilter: Sendable, Equatable {
             && rating.contains(song.details.rating, song.details.rating)
             && dateAdded.allows(song.dateAdded, now: now)
             && lastPlayed.allows(song.lastPlayed, now: now)
-            && exactCopies.allows(song.locations.count > 1)
+            && matchesDuplicates(song)
             && matchesDates(song)
             && matchesYears(song)
             && details.allSatisfy { $0.matches(song) }
@@ -207,6 +213,19 @@ public struct FileFilter: Sendable, Equatable {
                 message[$0] == first && message[$0...].starts(with: sysEx)
             }
         }
+    }
+
+    private func matchesDuplicates(_ song: Song) -> Bool {
+        if duplicates.isEmpty { return true }
+        var found: Set<Duplicates> = song.locations.count > 1 ? [.exactCopies] : []
+        for match in song.matches where !match.isDismissed {
+            switch match.kind {
+            case .probablySame: found.insert(.probablySame)
+            case .related: found.insert(.related)
+            case .derivative: found.insert(.derivative)
+            }
+        }
+        return !duplicates.isDisjoint(with: found.isEmpty ? [.none] : found)
     }
 
     private func matchesDates(_ song: Song) -> Bool {
