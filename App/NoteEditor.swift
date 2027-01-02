@@ -99,6 +99,8 @@ final class NoteEditor {
         }
         storage.endEditing()
         textView.didChangeText()
+        // For text that is typed over the selection.
+        textView.typingAttributes[key] = transform(textView.typingAttributes[key])
         updateColor()
     }
 
