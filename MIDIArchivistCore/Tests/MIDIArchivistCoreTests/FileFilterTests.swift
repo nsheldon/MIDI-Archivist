@@ -270,3 +270,55 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
         #expect(["", "4", "4g", "4 1 0"].allSatisfy { FileFilter.bytes($0) == nil })
     }
 }
+
+@Suite struct FileDateFilterTests {
+    private func song(_ dates: [(created: String?, modified: String?)]) -> Song {
+        func date(_ text: String?) -> Date? {
+            let parts = text?.split(separator: "-").compactMap { Int($0) }
+            return parts.flatMap {
+                Calendar(identifier: .gregorian).date(from: DateComponents(year: $0[0], month: $0[1], day: $0[2], hour: 23, minute: 59))
+            }
+        }
+        let base = MIDIArchivistCoreTests.song(analysis([]))
+        return Song(id: 1, fileName: "a.mid", hash: Data(), byteCount: 0, dateAdded: .now, lastPlayed: nil, libraryPath: nil, facts: base.facts,
+                    details: base.details, notes: "", locations: dates.enumerated().map {
+            Song.Location(id: Int64($0), path: "/\($0).mid", accessID: nil, created: date($1.created), modified: date($1.modified), dateAdded: .now)
+        })
+    }
+
+    private func bounds(_ low: String?, _ high: String?) -> FileFilter.Bounds<PartialDate> {
+        .init(minimum: low.flatMap(PartialDate.init), maximum: high.flatMap(PartialDate.init))
+    }
+
+    @Test(arguments: [("1996", "1996"), ("1996-5", "1996-05"), ("1996/05/31", "1996-05-31"), ("2000-02-29", "2000-02-29")])
+    func datesAreRead(text: String, result: String) { #expect(PartialDate(text)?.description == result) }
+
+    @Test(arguments: ["", "96", "1996-13", "1999-02-29", "5/31/1996", "1996-", "0000", "1996-05-31-1"])
+    func otherTextIsRefused(text: String) { #expect(PartialDate(text) == nil) }
+
+    @Test(arguments: [
+        (nil, "1996", true), (nil, "1996-05", true), (nil, "1996-05-31", true), (nil, "1996-05-30", false), (nil, "1995", false),
+        ("1996", nil, true), ("1996-05-31", nil, true), ("1996-06", nil, false), ("1997", nil, false), ("1996", "1996", true),
+        ("1990", "1995-12", false),
+    ] as [(String?, String?, Bool)])
+    func bothEndsAreIncluded(low: String?, high: String?, isMatch: Bool) {
+        let song = song([(nil, "1996-05-31")])
+        #expect(matches(song) { $0.modified = bounds(low, high) } == isMatch)
+        #expect(!matches(song) { $0.created = bounds(low, high) })
+    }
+
+    @Test func oneCopyMustMatchBothDates() {
+        let song = song([("1996-01-01", "1997-01-01"), ("2003-01-01", "1995-01-01")])
+        #expect(matches(song) { $0.created = bounds("2003", nil); $0.modified = bounds(nil, "1995") })
+        #expect(!matches(song) { $0.created = bounds(nil, "1996"); $0.modified = bounds(nil, "1995") })
+    }
+
+    @Test func exactCopies() {
+        let one = song([(nil, nil)]), two = song([(nil, nil), (nil, nil)])
+        #expect(matches(two) { $0.exactCopies = .required } && !matches(one) { $0.exactCopies = .required })
+        #expect(matches(one) { $0.exactCopies = .excluded } && !matches(two) { $0.exactCopies = .excluded })
+        var filter = FileFilter()
+        filter.exactCopies = .required
+        #expect(filter.hasAdvancedRules)
+    }
+}

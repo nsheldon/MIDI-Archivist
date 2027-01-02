@@ -101,6 +101,7 @@ final class FileLibrary {
     private var isStarted = false
     private var openTask: Task<Void, Never>?
     private var showTask: Task<Void, Never>?
+    private var analyzeTask: Task<Void, Never>?
     private var importTask: Task<Void, Never>?
     private var jobs: [ImportJob] = []
     /// Files that arrived from the Finder, or before a library was open.
@@ -174,6 +175,8 @@ final class FileLibrary {
 
     private func close() async {
         showTask?.cancel()
+        analyzeTask?.cancel()
+        analyzeTask = nil
         undoManager?.removeAllActions(withTarget: self)
         await originals?.close()
         dragged.forEach { $0.stopAccessingSecurityScopedResource() }
@@ -346,7 +349,13 @@ final class FileLibrary {
         let songs = songs
         Task {
             let search = await originals.search(for: songs)
-            if originals === self.originals { (missing, found) = (search.missing, search.found) }
+            guard originals === self.originals else { return }
+            (missing, found) = (search.missing, search.found)
+            if analyzeTask != nil { return }
+            analyzeTask = Task {
+                if await originals.analyzeOutdated(songs, search.found), originals === self.originals { await reload() }
+                if !Task.isCancelled { analyzeTask = nil }
+            }
         }
     }
 

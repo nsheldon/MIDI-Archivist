@@ -84,6 +84,18 @@ actor OriginalFiles {
         return search
     }
 
+    /// Reads originals again that an older version of the app analyzed. Returns whether there were any.
+    func analyzeOutdated(_ songs: [Song], _ found: [Song.ID: Search.Found]) async -> Bool {
+        var isChanged = false
+        for song in songs where song.facts.version < SongFacts.currentVersion {
+            guard !Task.isCancelled, let original = found[song.id] else { continue }
+            let isScoped = original.base?.startAccessingSecurityScopedResource() ?? false
+            defer { if isScoped { original.base?.stopAccessingSecurityScopedResource() } }
+            if (try? await archive.analyzeOutdated(song.id, from: original.file)) != nil { isChanged = true }
+        }
+        return isChanged
+    }
+
     func close() {
         opened.values.forEach { $0.stopAccessingSecurityScopedResource() }
         opened = [:]

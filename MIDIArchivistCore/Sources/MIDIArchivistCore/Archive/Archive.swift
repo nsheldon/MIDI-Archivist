@@ -440,14 +440,22 @@ public actor Archive {
         return problems
     }
 
-    /// Reads songs again if they were analyzed by an older version of the app. `locate` finds songs that have no copy.
-    public func analyzeOutdated(locate: @Sendable (Song) -> URL? = { _ in nil }) throws {
+    /// Reads the library's copies of songs again if they were analyzed by an older version of the app.
+    public func analyzeOutdated() throws {
         let ids = try database.rows("SELECT id FROM song WHERE facts_version < ?", SongFacts.currentVersion) { $0.int64(0) }
         for id in ids {
-            guard let song = try database.songs(id).first, let source = file(of: song) ?? locate(song),
+            guard let song = try database.songs(id).first, let source = file(of: song),
                   let contents = try? Contents(ImportPlan.File(source)) else { continue }
             try database.transaction { try database.save(contents.facts, for: id) }
         }
+    }
+
+    /// Does the same for a song without a copy, from its original. Another app may have changed that since.
+    public func analyzeOutdated(_ id: Song.ID, from url: URL) throws {
+        let contents = try Contents(ImportPlan.File(url))
+        guard let song = try database.songs(id).first else { return }
+        if song.hash != contents.hash { try checkIsNew(contents.hash) }
+        try database.transaction { try save(contents, asNewContentsOf: id) }
     }
 
     // MARK: Moving files

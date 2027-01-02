@@ -50,6 +50,14 @@ struct AdvancedFilterView: View {
                         Text("Not in the last 30 days").tag(FileFilter.Age.notWithinDays(30))
                         Text("Not in the last year").tag(FileFilter.Age.notWithinDays(365))
                     }
+                    dates("File created", $draft.created)
+                    dates("File modified", $draft.modified)
+                    Picker("Duplicates", selection: $draft.exactCopies) {
+                        Text("Any").tag(FileFilter.Presence.any)
+                        Text("Exact copies found").tag(FileFilter.Presence.required)
+                        Text("No exact copies").tag(FileFilter.Presence.excluded)
+                    }
+                    .help("Exact copies are one file in the list. The Archive tab shows where each of them is.")
                 }
                 Section("File") {
                     bounds("Length", $draft.duration, prompt: "m:ss", read: FileFilter.duration, write: Self.duration)
@@ -144,6 +152,11 @@ struct AdvancedFilterView: View {
             }
             .frame(width: 220)
         }
+    }
+
+    private func dates(_ label: String, _ dates: Binding<FileFilter.Bounds<PartialDate>>) -> some View {
+        bounds(label, dates, prompt: "1996-05-31", read: PartialDate.init, write: \.description)
+            .help("Type a year, a month or a day, such as 1996, 1996-05 or 1996-05-31.")
     }
 
     private func field<Value>(_ label: String, _ value: Binding<Value?>, prompt: String,

@@ -7,7 +7,6 @@ struct ContentView: View {
     @Bindable var opener: FileOpener
     @Bindable var translator: Translator
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.undoManager) private var undoManager
     /// Kept here so that the same tab stays open while moving from file to file.
     @State private var tab = DetailTab.overview
@@ -25,7 +24,8 @@ struct ContentView: View {
         }
         .task { library.start() }
         .onChange(of: undoManager, initial: true) { library.undoManager = undoManager }
-        .onChange(of: scenePhase) { if scenePhase == .active { library.findMissing() } }
+        // The scene phase doesn't change when the user switches between apps.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in library.findMissing() }
         .dropDestination(for: URL.self) { urls, _ in
             // Songs from the list are in the library already.
             if !SongDrag.current.isEmpty { return false }

@@ -109,6 +109,11 @@ public struct FileFilter: Sendable, Equatable {
     public var rating = Bounds<Int>()
     public var dateAdded = Age.any
     public var lastPlayed = Age.any
+    /// When the original file was created and last modified. One exact copy of it has to match both.
+    public var created = Bounds<PartialDate>()
+    public var modified = Bounds<PartialDate>()
+    /// Whether exact copies of the file were found in more than one place.
+    public var exactCopies = Presence.any
 
     public struct Meter: Sendable, Equatable {
         public var numerator: Int
@@ -140,6 +145,8 @@ public struct FileFilter: Sendable, Equatable {
             && rating.contains(song.details.rating, song.details.rating)
             && dateAdded.allows(song.dateAdded, now: now)
             && lastPlayed.allows(song.lastPlayed, now: now)
+            && exactCopies.allows(song.locations.count > 1)
+            && matchesDates(song)
             && matchesYears(song)
             && details.allSatisfy { $0.matches(song) }
             && matchesText(song)
@@ -200,6 +207,12 @@ public struct FileFilter: Sendable, Equatable {
                 message[$0] == first && message[$0...].starts(with: sysEx)
             }
         }
+    }
+
+    private func matchesDates(_ song: Song) -> Bool {
+        guard created.isSet || modified.isSet else { return true }
+        let calendar = Calendar(identifier: .gregorian)
+        return song.locations.contains { created.contains($0.created, in: calendar) && modified.contains($0.modified, in: calendar) }
     }
 
     private func matchesYears(_ song: Song) -> Bool {

@@ -430,6 +430,32 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
             #expect(try await archive.songs()[0].facts == facts)
         }
     }
+
+    @Test func outdatedFactsOfOriginalsAreReadAgain() async throws {
+        try await withLibrary { archive in
+            let files = try [file("a.mid", "a"), file("b.mid", "b"), file("c.mid", "c")]
+            _ = try await archive.importFiles(files, copying: false)
+            let old = try await archive.songs()
+            let database = try SQLiteDatabase(library.appending(path: "Archive.sqlite"), create: false)
+            try database.run("UPDATE song SET facts_version = 0, format = 9")
+            // There is no copy to read.
+            try await archive.analyzeOutdated()
+            #expect(try await archive.songs().allSatisfy { $0.facts.version == 0 })
+
+            try await archive.analyzeOutdated(old[0].id, from: files[0].url)
+            // Another app changed this one, and made the last one the same as the first.
+            try midi("new").write(to: files[1].url)
+            try await archive.analyzeOutdated(old[1].id, from: files[1].url)
+            try midi("a").write(to: files[2].url)
+            await #expect(throws: ArchiveError.otherSong("a.mid")) { try await archive.analyzeOutdated(old[2].id, from: files[2].url) }
+
+            let songs = try await archive.songs()
+            #expect(songs[0] == old[0])
+            let new = SongFacts(FileAnalysis(try MIDIFile(data: midi("new"))))
+            #expect(songs[1].hash != old[1].hash && songs[1].facts == new)
+            #expect(songs[2].hash == old[2].hash && songs[2].facts.version == 0)
+        }
+    }
 }
 
 @Suite struct ImportPlanTests {
