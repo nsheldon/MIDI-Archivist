@@ -66,6 +66,49 @@ import Testing
         #expect(place[.album] == nil)
     }
 
+    private func moved(_ song: Song, to choice: LibraryBrowser.Choice, in level: LibraryBrowser.Level,
+                       from place: LibraryBrowser.Place) -> [String?]? {
+        var details = song.details
+        guard let destination = browse(place).destination(choice, in: level) else { return nil }
+        destination.move(&details)
+        return [details.genre, details.subGenre, details.album]
+    }
+
+    @Test func droppedSongsGoWhereTheColumnsPoint() {
+        let doom = songs[3], hit = songs[0]
+        #expect(moved(hit, to: .all, in: .genre, from: place()) == nil)
+        // The old sub-genre doesn't belong to the new genre.
+        #expect(moved(hit, to: .name("games"), in: .genre, from: place()) == ["Games", nil, "Hits"])
+        #expect(moved(hit, to: .name("show"), in: .genre, from: place()) == ["Show", "TV", "Hits"])
+        #expect(moved(doom, to: .name("TV"), in: .subGenre, from: place(.name("Show"))) == ["Show", "TV", "Doom"])
+        #expect(moved(doom, to: .name("TV"), in: .subGenre, from: place(.all)) == ["Games", "TV", "Doom"])
+        #expect(moved(doom, to: .name("Hits"), in: .album, from: place(.name("Show"), .name("TV"))) == ["Show", "TV", "Hits"])
+        #expect(moved(hit, to: .none, in: .genre, from: place()) == [nil, nil, "Hits"])
+        #expect(moved(hit, to: .none, in: .subGenre, from: place(.name("Show"))) == ["Show", nil, "Hits"])
+    }
+
+    @Test func renamingCoversFilteredSongsAndNoticesMerges() {
+        let browser = browse(place(.name("Show"))) { $0.id == 1 }
+        #expect(browser.contents(of: .name("TV"), in: .subGenre) == [1, 2, 6])
+        #expect(browser.contents(of: .name("Show"), in: .genre) == [1, 2, 3, 6])
+        #expect(browser.contents == [1, 2, 3, 6])
+        #expect(browser.merges(.name("TV"), in: .subGenre, into: " film ") == "Film")
+        #expect(browser.merges(.name("TV"), in: .subGenre, into: "tv") == nil)
+        #expect(browser.merges(.name("TV"), in: .subGenre, into: "Radio") == nil)
+        #expect(browser.merges(.name("Show"), in: .genre, into: "Games") == "Games")
+    }
+
+    @Test func theColumnsFollowEditedSongs() {
+        var here = place(.name("Show"), .all)
+        here.follow([song(1, "Games", "PC")])
+        #expect(here == place(.name("Games"), .all))
+        here = place(.name("Show"), .name("TV"), .name("Hits"))
+        here.follow([song(1, "Show", "TV", nil), song(2, "Show", "Film", nil)])
+        #expect(here == place(.name("Show"), .all, .none))
+        here.follow([])
+        #expect(here == place(.name("Show"), .all, .none))
+    }
+
     @Test func choicesThatAreGoneAreCleared() {
         var place = place(.name("Show"), .name("TV"), .name("Hits"))
         place.update(for: songs.filter { $0.id == 3 })

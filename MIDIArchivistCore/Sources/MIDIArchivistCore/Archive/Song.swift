@@ -34,4 +34,9 @@ public struct Song: Sendable, Equatable, Identifiable {
     public var copyright: String { details.copyright ?? facts.copyright ?? "" }
     public var language: String { details.language ?? facts.languages.joined(separator: ", ") }
     public var instruments: [String] { details.instruments ?? [facts.device].compactMap { $0 } }
+
+    func with(_ details: ArchiveDetails) -> Song {
+        Song(id: id, fileName: fileName, hash: hash, byteCount: byteCount, dateAdded: dateAdded, lastPlayed: lastPlayed,
+             libraryPath: libraryPath, facts: facts, details: details, notes: notes, locations: locations)
+    }
 }

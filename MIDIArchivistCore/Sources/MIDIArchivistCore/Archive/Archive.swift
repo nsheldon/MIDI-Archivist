@@ -366,15 +366,36 @@ public actor Archive {
         return try finishMoves()
     }
 
+    /// Changes one field. `old` is the text that the user started with.
+    public func set(_ field: DetailField, to text: String, replacing old: String, of ids: [Song.ID]) throws -> [ArchiveProblem] {
+        try changeDetails(ids) { field.set(text, replacing: old, in: &$1, of: $0) }
+        return try finishMoves()
+    }
+
+    /// Shows what the files say again, in place of what the user wrote.
+    public func useFileValue(_ field: DetailField, of ids: [Song.ID]) throws -> [ArchiveProblem] {
+        try update(ids) { field.useFileValue(in: &$0) }
+    }
+
+    /// Goes back to earlier details.
+    public func restore(_ details: [Song.ID: ArchiveDetails]) throws -> [ArchiveProblem] {
+        try changeDetails(details.keys.sorted()) { $1 = details[$0.id]! }
+        return try finishMoves()
+    }
+
     /// The first half of `update`. Opening the library does the rest if the app quits in between.
-    func saveDetails(_ ids: [Song.ID], _ change: (inout ArchiveDetails) -> Void) throws {
+    func saveDetails(_ ids: [Song.ID], _ change: (inout ArchiveDetails) -> Void) throws { try changeDetails(ids) { change(&$1) } }
+
+    private func changeDetails(_ ids: [Song.ID], _ change: (Song, inout ArchiveDetails) -> Void) throws {
         try database.transaction {
             var spelling = try Spelling(database, leavingOut: Set(ids))
             for id in ids {
-                guard var details = try database.songs(id).first?.details else { continue }
-                change(&details)
+                guard let song = try database.songs(id).first else { continue }
+                var details = song.details
+                change(song, &details)
                 details = details.cleaned()
                 spelling.apply(to: &details)
+                if details == song.details { continue }
                 try database.save(details, for: id)
                 try planMove(id, details)
             }

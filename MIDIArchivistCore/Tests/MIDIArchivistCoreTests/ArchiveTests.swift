@@ -256,6 +256,57 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
         }
     }
 
+    @Test func fieldsAreEditedAsText() async throws {
+        try await withLibrary { archive in
+            _ = try await archive.importFiles([file("a.mid", "a", "Rock"), file("b.mid", "b", "Rock")], copying: true)
+            let ids = try await archive.songs().map(\.id)
+            func set(_ field: DetailField, _ text: String, _ old: String = "", _ songs: [Song.ID]? = nil) async throws {
+                #expect(try await archive.set(field, to: text, replacing: old, of: songs ?? ids).isEmpty)
+            }
+            func shared(_ field: DetailField) async throws -> DetailField.Shared { field.shared(by: try await archive.songs()) }
+
+            for field in DetailField.allCases where ![.trackNumber, .keywords, .genre].contains(field) {
+                try await set(field, " x ")
+                #expect(try await shared(field) == .init(text: "x", isMixed: false), "\(field)")
+                try await set(field, "")
+                #expect(try await shared(field) == .init(text: "", isMixed: false), "\(field)")
+            }
+            try await set(.writers, "Bach, J. S.; B ;; b")
+            #expect(try await archive.songs()[0].details.people == [.writer: ["Bach, J. S.", "B"]])
+            #expect(try await shared(.writers).text == "Bach, J. S.; B")
+            try await set(.trackNumber, "7")
+            try await set(.trackNumber, "x")
+            #expect(try await shared(.trackNumber).text == "7")
+
+            // Each song keeps the keywords that the others don't have.
+            try await set(.keywords, "Fast, Loud", "", [ids[0]])
+            try await set(.keywords, "slow, fast", "", [ids[1]])
+            #expect(try await shared(.keywords) == .init(text: "Fast", isMixed: true))
+            try await set(.keywords, "Live", "Fast")
+            #expect(try await archive.songs().map(\.details.keywords) == [["Live", "Loud"], ["Live", "slow"]])
+
+            // The file's own value comes back, whether it is typed or asked for.
+            try await set(.title, "a", "", [ids[0]])
+            #expect(try await archive.songs()[0].details.title == nil)
+            #expect(try await shared(.title) == .init(text: "", isMixed: true))
+            #expect(DetailField.title.replacesFileValue(of: try await archive.songs()[1]))
+            _ = try await archive.useFileValue(.title, of: ids)
+            #expect(try await archive.songs().map(\.title) == ["a", "b"])
+        }
+    }
+
+    @Test func detailsCanBeRestored() async throws {
+        try await withLibrary { archive in
+            _ = try await archive.importFiles([file("a.mid", "a", "Rock", "Surf"), file("b.mid", "b", "Jazz")], copying: true)
+            let before = try await archive.songs(), files = try libraryFiles()
+            _ = try await archive.set(.genre, to: "jazz", replacing: "Rock", of: [before[0].id])
+            #expect(try libraryFiles() == ["Jazz/Surf/a.mid", "Jazz/b.mid"])
+            _ = try await archive.restore(Dictionary(uniqueKeysWithValues: before.map { ($0.id, $0.details) }))
+            #expect(try await archive.songs() == before)
+            #expect(try libraryFiles() == files)
+        }
+    }
+
     @Test func removingKeepsTheOriginal() async throws {
         try await withLibrary { archive in
             let item = try file("a.mid", "a", "Rock", nil, "Live")

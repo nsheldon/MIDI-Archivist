@@ -3,10 +3,21 @@ import SwiftUI
 
 /// The Genre, Sub-Genre and Album columns. Two of them fit, and the rest scrolls into view as in the Finder.
 struct LibraryColumns: View {
-    let browser: LibraryBrowser
-    @Binding var place: LibraryBrowser.Place
+    @Bindable var library: FileLibrary
     /// The column at the left edge, or nearest to it.
     @State private var first = LibraryBrowser.Level.genre
+
+    @State private var renamed: RenameSheet.Item?
+    /// The item that songs are dragged over.
+    @State private var target: Target?
+
+    private var browser: LibraryBrowser { library.browser }
+    private var place: LibraryBrowser.Place { library.place }
+
+    private struct Target: Equatable {
+        let level: LibraryBrowser.Level
+        let choice: LibraryBrowser.Choice
+    }
 
     private struct Position: Equatable {
         let offset: CGFloat, width: CGFloat
@@ -32,6 +43,7 @@ struct LibraryColumns: View {
                         }
                     }
                 }
+                .sheet(item: $renamed) { RenameSheet(library: library, item: $0) }
                 .onChange(of: place) { old, new in
                     if new[.subGenre] == nil {
                         show(.genre, reader)
@@ -61,7 +73,7 @@ struct LibraryColumns: View {
         VStack(spacing: 0) {
             HStack(spacing: 2) {
                 if level == .subGenre && first != .genre { slideButton("chevron.left", "Show genres") { show(.genre) } }
-                Text(Self.title(level)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(level.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 if level == .subGenre && first == .genre && place[.subGenre] != nil { slideButton("chevron.right", "Show albums") { show(.subGenre) } }
             }
@@ -77,14 +89,36 @@ struct LibraryColumns: View {
                     Text(item.count.formatted()).font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .lineLimit(1)
+                // Fills the row, so that songs can be dropped anywhere on it.
+                .frame(height: 24)
+                .contentShape(.rect)
                 .help(Self.label(item))
+                .dropDestination(for: SongDrag.self) { songs, _ in
+                    library.move(songs.map(\.id), to: item.choice, in: level)
+                } isTargeted: { isOver in
+                    let current = Target(level: level, choice: item.choice)
+                    if isOver { target = current } else if target == current { target = nil }
+                }
+                .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
+                .listRowBackground(RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(isTarget(item, level) ? 0.35 : 0)))
+            }
+            .contextMenu(forSelectionType: LibraryBrowser.Choice.self) { choices in
+                if let item = browser.items(level).first(where: { choices.contains($0.choice) }), case .named = item.choice {
+                    Button("Rename \u{201C}\(item.name)\u{201D}\u{2026}") {
+                        renamed = RenameSheet.Item(level: level, choice: item.choice, name: item.name)
+                    }
+                }
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 20)
             .scrollContentBackground(.hidden)
-            .accessibilityLabel(Self.title(level))
+            .accessibilityLabel(level.title)
         }
+    }
+
+    private func isTarget(_ item: LibraryBrowser.Item, _ level: LibraryBrowser.Level) -> Bool {
+        item.choice != .all && target == Target(level: level, choice: item.choice)
     }
 
     private func slideButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -94,15 +128,7 @@ struct LibraryColumns: View {
 
     private func choice(_ level: LibraryBrowser.Level) -> Binding<LibraryBrowser.Choice?> {
         // A click below the last item keeps the choice.
-        Binding(get: { place[level] }, set: { if let choice = $0, choice != place[level] { place.choose(choice, in: level) } })
-    }
-
-    private static func title(_ level: LibraryBrowser.Level) -> String {
-        switch level {
-        case .genre: "Genre"
-        case .subGenre: "Sub-Genre"
-        case .album: "Album"
-        }
+        Binding(get: { place[level] }, set: { if let choice = $0, choice != place[level] { library.place.choose(choice, in: level) } })
     }
 
     private static func label(_ item: LibraryBrowser.Item) -> String {

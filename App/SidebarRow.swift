@@ -13,6 +13,7 @@ struct SidebarRow: View {
                 .foregroundStyle(isMissing ? .secondary : .primary)
             Spacer(minLength: 4)
             if isMissing { symbol("questionmark.folder", "This file can't be found") }
+            if song.details.needsReview { symbol("flag", "Needs review") }
             if song.facts.hasWarnings { symbol("exclamationmark.triangle", "This file has warnings") }
             if song.facts.isKaraoke { symbol("music.mic", "Karaoke file") }
             if let standard = song.facts.standard {

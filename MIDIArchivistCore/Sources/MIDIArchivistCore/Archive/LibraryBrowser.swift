@@ -5,13 +5,15 @@ public struct LibraryBrowser: Sendable {
     public enum Level: Int, Sendable, CaseIterable {
         case genre, subGenre, album
 
-        func name(of song: Song) -> String? {
+        var path: WritableKeyPath<ArchiveDetails, String?> {
             switch self {
-            case .genre: song.details.genre
-            case .subGenre: song.details.subGenre
-            case .album: song.details.album
+            case .genre: \.genre
+            case .subGenre: \.subGenre
+            case .album: \.album
             }
         }
+
+        public func name(of song: Song) -> String? { song.details[keyPath: path] }
     }
 
     public enum Choice: Sendable, Hashable {
@@ -57,6 +59,15 @@ public struct LibraryBrowser: Sendable {
         public mutating func update(for songs: [Song]) {
             while let last = choices.last, last != .all, !songs.contains(where: { includes($0) }) { choices.removeLast() }
         }
+
+        /// Keeps songs in the list after they were edited, by going where they are now.
+        public mutating func follow(_ songs: [Song]) {
+            guard let first = songs.first else { return }
+            for (index, level) in zip(choices.indices, Level.allCases) where !songs.allSatisfy({ choices[index].includes(level.name(of: $0)) }) {
+                let choice = level.name(of: first).map(Choice.name) ?? .none
+                choices[index] = songs.allSatisfy { choice.includes(level.name(of: $0)) } ? choice : .all
+            }
+        }
     }
 
     public struct Item: Sendable, Equatable, Identifiable {
@@ -67,13 +78,29 @@ public struct LibraryBrowser: Sendable {
         public var id: Choice { choice }
     }
 
+    /// Where songs go when they are dropped on an item.
+    public struct Destination: Sendable, Equatable {
+        fileprivate var names: [Level: String?] = [:]
+
+        /// A sub-genre belongs to its genre, so it is cleared if only the genre changes. The album stays.
+        public func move(_ details: inout ArchiveDetails) {
+            if let genre = names[.genre], genre?.nameKey != details.genre?.nameKey { details.subGenre = nil }
+            for (level, name) in names { details[keyPath: level.path] = name }
+        }
+    }
+
     private let columns: [[Item]]
+    private let place: Place
+    /// Every song in the library, even if the filter leaves it out.
+    private let all: [Song]
     public let songs: [Song]
 
     public init() { self.init([], isMatch: { _ in true }, place: Place()) }
 
     /// `isMatch` is false for songs that the filter leaves out.
     public init(_ all: [Song], isMatch: (Song) -> Bool, place: Place) {
+        self.all = all
+        self.place = place
         let songs = all.map { (song: $0, isMatch: isMatch($0)) }
         columns = Level.allCases.map { level in
             if level != .genre && place[Level(rawValue: level.rawValue - 1)!] == nil { return [] }
@@ -101,4 +128,34 @@ public struct LibraryBrowser: Sendable {
     }
 
     public func items(_ level: Level) -> [Item] { columns[level.rawValue] }
+
+    /// Nil for "All", which isn't a place.
+    public func destination(_ choice: Choice, in level: Level) -> Destination? {
+        if choice == .all { return nil }
+        var destination = Destination()
+        for current in Level.allCases where current.rawValue <= level.rawValue {
+            guard let choice = current == level ? choice : place[current] else { continue }
+            switch choice {
+            case .all: break
+            case .none: destination.names[current] = .some(nil)
+            case .named: destination.names[current] = items(current).first { $0.choice == choice }?.name
+            }
+        }
+        return destination
+    }
+
+    /// The songs in an item, with the ones that the filter leaves out.
+    public func contents(of choice: Choice, in level: Level) -> [Song.ID] {
+        all.filter { place.includes($0, before: level) && choice.includes(level.name(of: $0)) }.map(\.id)
+    }
+
+    /// Every song in the chosen place, with the ones that the filter leaves out.
+    public var contents: [Song.ID] { all.filter { place.includes($0) }.map(\.id) }
+
+    /// The name that an item would join if it was renamed, as it is spelled now.
+    public func merges(_ choice: Choice, in level: Level, into name: String) -> String? {
+        let key = Choice.name(name.trimmingCharacters(in: .whitespacesAndNewlines))
+        if key == choice { return nil }
+        return all.first { place.includes($0, before: level) && key.includes(level.name(of: $0)) }.flatMap(level.name)
+    }
 }

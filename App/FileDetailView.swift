@@ -2,11 +2,12 @@ import MIDIArchivistCore
 import SwiftUI
 
 enum DetailTab: String, CaseIterable {
-    case overview = "Overview", timing = "Timing", tracks = "Tracks", programs = "Programs"
+    case overview = "Overview", archive = "Archive", timing = "Timing", tracks = "Tracks", programs = "Programs"
     case text = "Text", lyrics = "Lyrics", sysEx = "SysEx", statistics = "Statistics"
 }
 
 struct FileDetailView: View {
+    let library: FileLibrary
     let song: Song
     let url: URL
     let loaded: FileLibrary.LoadedFile
@@ -39,6 +40,7 @@ struct FileDetailView: View {
     @ViewBuilder private func content(_ tab: DetailTab) -> some View {
         switch tab {
         case .overview: OverviewTab(song: song, url: url, loaded: loaded, translator: translator)
+        case .archive: ArchiveTab(library: library, songs: [song])
         case .timing: EventList(rows: EventRow.timing(analysis.details), empty: "No Timing Events",
                                  translator: translator, showsDetail: false)
         case .tracks: TracksTab(analysis: analysis, translator: translator)

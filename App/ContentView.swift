@@ -8,6 +8,7 @@ struct ContentView: View {
     @Bindable var translator: Translator
     @Environment(\.openWindow) private var openWindow
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.undoManager) private var undoManager
     /// Kept here so that the same tab stays open while moving from file to file.
     @State private var tab = DetailTab.overview
     @AppStorage("ColumnsHeight") private var columnsHeight = 200.0
@@ -23,6 +24,7 @@ struct ContentView: View {
             }
         }
         .task { library.start() }
+        .onChange(of: undoManager, initial: true) { library.undoManager = undoManager }
         .onChange(of: scenePhase) { if scenePhase == .active { library.findMissing() } }
         .dropDestination(for: URL.self) { urls, _ in
             let accepted = urls.filter(FileLibrary.canImport)
@@ -54,7 +56,7 @@ struct ContentView: View {
                     let limits = 70...max(Double(proxy.size.height) - 120, 70)
                     let height = min(max(columnsHeight, limits.lowerBound), limits.upperBound)
                     VStack(spacing: 0) {
-                        LibraryColumns(browser: library.browser, place: $library.place)
+                        LibraryColumns(library: library)
                             .frame(height: height)
                         ResizeHandle(name: "columns", height: height, limits: limits) { columnsHeight = $0 }
                         fileList
@@ -104,6 +106,7 @@ struct ContentView: View {
         List(library.visibleSongs, selection: $library.selection) { song in
             SidebarRow(song: song, isMissing: library.missing.contains(song.id),
                        isPlaying: player.state.isPlaying && library.playedSong(player.song?.url) == song.id)
+                .draggable(SongDrag(id: song.id)) { Text(song.fileName) }
         }
         .listStyle(.sidebar)
         .contextMenu(forSelectionType: Song.ID.self) { ids in
@@ -131,7 +134,10 @@ struct ContentView: View {
 
     @ViewBuilder private var detail: some View {
         if library.selection.count > 1 {
-            ContentUnavailableView("\(library.selection.count.formatted()) Files Selected", systemImage: "pianokeys")
+            VStack(spacing: 0) {
+                Text("\(library.selection.count.formatted()) Files Selected").font(.headline).padding(.top, 12)
+                ArchiveTab(library: library, songs: library.selectedSongs).id(library.selection)
+            }
         } else if library.selection.isEmpty {
             ContentUnavailableView(library.songs.isEmpty ? "No Files Yet" : "No File Selected", systemImage: "pianokeys",
                                    description: Text(library.songs.isEmpty
@@ -152,7 +158,7 @@ struct ContentView: View {
                 ContentUnavailableView("Cannot Open File", systemImage: "exclamationmark.triangle", description: Text(message))
             case .loaded(let loaded):
                 if let url = shown.url {
-                    FileDetailView(song: shown.song, url: url, loaded: loaded, translator: translator, tab: $tab)
+                    FileDetailView(library: library, song: shown.song, url: url, loaded: loaded, translator: translator, tab: $tab)
                         .id(shown.song.id)
                 }
             }

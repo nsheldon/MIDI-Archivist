@@ -11,6 +11,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         library.receive(urls)
         showMainWindow?()
     }
+
+    /// Waits until the last edits are saved.
+    func applicationShouldTerminate(_ application: NSApplication) -> NSApplication.TerminateReply {
+        library.commitEdits()
+        guard library.editTask != nil else { return .terminateNow }
+        Task {
+            await library.finishEdits()
+            application.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
 }
 
 @main

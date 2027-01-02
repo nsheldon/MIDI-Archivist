@@ -50,7 +50,19 @@ final class FileLibrary {
 
     var filter = FileFilter() { didSet { if filter != oldValue { filterSongs() } } }
     var place = LibraryBrowser.Place() { didSet { if place != oldValue { browse() } } }
-    var selection: Set<Song.ID> = [] { didSet { if selection != oldValue { showSelection() } } }
+    var selection: Set<Song.ID> = [] {
+        didSet {
+            if selection == oldValue { return }
+            commitEdits()
+            showSelection()
+        }
+    }
+    /// Goes up after every edit, even if it changed nothing.
+    private(set) var editCount = 0
+    @ObservationIgnored var draft: Draft?
+    @ObservationIgnored private(set) lazy var noteEditor = NoteEditor(self)
+    @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored private(set) var editTask: Task<Void, Never>?
 
     /// Folders that wait for the user's choices in the import sheet.
     var proposal: ImportProposal?
@@ -66,7 +78,7 @@ final class FileLibrary {
     static let copiesFilesKey = "CopiesFiles"
     private static let bookmarkKey = "Library"
 
-    private var archive: Archive?
+    private(set) var archive: Archive?
     private var originals: OriginalFiles?
     /// Songs that the filter lets through. Nil if there is no filter.
     private var matches: Set<Song.ID>?
@@ -116,6 +128,7 @@ final class FileLibrary {
         let previous = openTask
         openTask = Task {
             await previous?.value
+            await finishEdits()
             if archive != nil && self.url?.standardizedFileURL == url.standardizedFileURL { return }
             let isScoped = url.startAccessingSecurityScopedResource()
             do {
@@ -145,6 +158,7 @@ final class FileLibrary {
 
     private func close() async {
         showTask?.cancel()
+        undoManager?.removeAllActions(withTarget: self)
         await originals?.close()
         if archive != nil { url?.stopAccessingSecurityScopedResource() }
         (archive, originals, url, played) = (nil, nil, nil, nil)
@@ -179,22 +193,46 @@ final class FileLibrary {
         songs.sorted { $0.fileName.localizedStandardCompare($1.fileName) == .orderedAscending }
     }
 
-    private func show(_ songs: [Song]) {
+    private func show(_ songs: [Song], following followed: [Song.ID] = []) {
         self.songs = songs
+        if !followed.isEmpty {
+            let followed = Set(followed)
+            place.follow(songs.filter { followed.contains($0.id) })
+        }
         place.update(for: songs)
         let ids = Set(songs.map(\.id))
         if !selection.isSubset(of: ids) { selection.formIntersection(ids) }
         filterSongs()
+        updateShown()
     }
 
-    private func reload() async {
+    /// The columns go along with the songs in `followed`, if they are still selected or nothing is.
+    func reload(following followed: [Song.ID] = []) async {
         guard let archive else { return }
         do {
             let songs = try await archive.songs()
-            if archive === self.archive { show(Self.sorted(songs)) }
+            if archive === self.archive { show(Self.sorted(songs), following: selection.isSubset(of: followed) ? followed : []) }
         } catch {
             notice = Notice(title: "Can\u{2019}t Read Library", message: error.localizedDescription)
         }
+    }
+
+    /// Runs changes to the library one after the other.
+    func enqueueEdit(_ edit: @escaping @MainActor (Archive) async -> Void) {
+        guard let archive else { return }
+        let previous = editTask
+        editTask = Task {
+            await previous?.value
+            await edit(archive)
+            editCount += 1
+        }
+    }
+
+    /// The song on the right can have new details, and its file can be in another folder.
+    private func updateShown() {
+        guard let shown, let song = song(shown.song.id), song != shown.song else { return }
+        let isCopy = archive?.file(of: shown.song) == shown.url
+        self.shown = Shown(song: song, url: isCopy ? archive?.file(of: song) : shown.url, state: shown.state)
     }
 
     private func filterSongs() {
@@ -261,10 +299,11 @@ final class FileLibrary {
         return Shown(song: song, url: url, state: state)
     }
 
-    private func replace(_ song: Song) {
+    func replace(_ song: Song) {
         guard let index = songs.firstIndex(where: { $0.id == song.id }) else { return }
         songs[index] = song
         filterSongs()
+        updateShown()
     }
 
     private nonisolated static func read(_ url: URL) -> (FileState, hash: Data?) {
@@ -334,6 +373,7 @@ final class FileLibrary {
     func remove(_ ids: Set<Song.ID>) {
         guard let archive else { return }
         Task {
+            await finishEdits()
             do {
                 let problems = try await archive.remove(Array(ids))
                 if let problem = problems.first {
