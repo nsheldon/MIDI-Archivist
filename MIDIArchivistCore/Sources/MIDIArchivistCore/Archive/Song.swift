@@ -6,7 +6,7 @@ public struct Song: Sendable, Equatable, Identifiable {
     public struct Location: Sendable, Equatable, Identifiable {
         public let id: Int64
         public let path: String
-        /// The saved permission to read it. See `Archive.bookmark(_:)`.
+        /// The saved permission to read it. See `Archive.access(_:)`.
         public let accessID: Int64?
         public let created: Date?
         public let modified: Date?
@@ -16,6 +16,8 @@ public struct Song: Sendable, Equatable, Identifiable {
     public let id: Int64
     /// The original name of the file.
     public let fileName: String
+    /// The SHA-256 of the file's contents.
+    public let hash: Data
     public let byteCount: Int
     public let dateAdded: Date
     public let lastPlayed: Date?

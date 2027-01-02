@@ -2,12 +2,23 @@ import MIDIArchivistCore
 import SwiftUI
 
 struct OverviewTab: View {
+    let song: Song
     let url: URL
     let loaded: FileLibrary.LoadedFile
     let translator: Translator
 
     private var analysis: FileAnalysis { loaded.analysis }
     private var details: SongDetails { loaded.analysis.details }
+    /// Known copies outside the library, unless there is only the one that is shown.
+    private var originals: [Song.Location] {
+        song.libraryPath == nil ? song.locations.filter { $0.path != url.path(percentEncoded: false) } : song.locations
+    }
+
+    private static func dates(_ location: Song.Location) -> String {
+        [location.created.map { "Created \($0.formatted(date: .long, time: .shortened))" },
+         location.modified.map { "Modified \($0.formatted(date: .long, time: .shortened))" }]
+            .compactMap { $0 }.joined(separator: "\n")
+    }
 
     var body: some View {
         Form {
@@ -19,7 +30,15 @@ struct OverviewTab: View {
                 }
             }
             Section("File") {
-                LabeledContent("Location", value: url.deletingLastPathComponent().path(percentEncoded: false))
+                LabeledContent("Location", value: song.libraryPath.map { "In the library: \($0)" } ?? url.path(percentEncoded: false))
+                if !originals.isEmpty {
+                    LabeledContent(originals.count == 1 ? "Original" : "Originals") {
+                        VStack(alignment: .trailing, spacing: 2) {
+                            ForEach(originals) { Text($0.path).help(Self.dates($0)) }
+                        }
+                        .textSelection(.enabled)
+                    }
+                }
                 LabeledContent("Size", value: loaded.byteCount.formatted(.byteCount(style: .file)))
                 LabeledContent("Format", value: formatName)
                 LabeledContent("Tracks", value: details.tracks.count.formatted())

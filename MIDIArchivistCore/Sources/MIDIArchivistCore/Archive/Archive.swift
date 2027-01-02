@@ -4,32 +4,41 @@ import Foundation
 public enum ArchiveError: Error, Equatable, LocalizedError {
     case notALibrary(String)
     case newerVersion(String)
+    /// The library already has a song with these contents.
+    case otherSong(String)
 
     public var errorDescription: String? {
         switch self {
         case .notALibrary(let name): "\u{201C}\(name)\u{201D} isn\u{2019}t a MIDI Archivist library."
         case .newerVersion(let name): "\u{201C}\(name)\u{201D} was made by a newer version of MIDI Archivist."
+        case .otherSong(let name): "That file is another song in the library, \u{201C}\(name)\u{201D}."
         }
     }
 }
 
-/// A file that something went wrong with.
-public struct ArchiveProblem: Sendable, Equatable {
-    public let fileName: String
-    public let message: String
+/// The saved permission to read an original file, or a folder of them.
+public struct ArchiveAccess: Sendable, Equatable {
+    /// Where the file or folder was when the permission was saved.
+    public let path: String
+    public let bookmark: Data
+
+    public init(_ url: URL, bookmark: Data) { self.init(path: url.standardizedFileURL.plainPath, bookmark: bookmark) }
+
+    init(path: String, bookmark: Data) { (self.path, self.bookmark) = (path, bookmark) }
+
+    /// Where a song is now. `url` is where the bookmark leads to, which changes if the folder was moved.
+    public func file(at location: Song.Location, from url: URL) -> URL {
+        guard location.path.hasPrefix(path + "/") else { return url }
+        return url.appending(path: String(location.path.dropFirst(path.count + 1)))
+    }
 }
 
-public struct ImportReport: Sendable, Equatable {
-    public var added: [Song.ID] = []
-    /// Songs that were already in the library and now have another known location.
-    public var merged: [Song.ID] = []
-    /// Songs whose original changed since the last import. The library had no copy of the old version.
-    public var updated: [Song.ID] = []
-    /// Files that were imported before and haven't changed.
-    public var knownCount = 0
-    public var problems: [ArchiveProblem] = []
-    /// Why the rest of the files weren't imported, for example because the disk is full.
-    public var stopReason: String?
+extension URL {
+    /// The path without a slash at the end, which folders can have.
+    var plainPath: String {
+        let path = path(percentEncoded: false)
+        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+    }
 }
 
 /// A library: a package with a database, and the songs in folders by genre, sub-genre and album.
@@ -105,8 +114,10 @@ public actor Archive {
 
     private nonisolated func file(_ path: String) -> URL { url.appending(path: path) }
 
-    public func bookmark(_ accessID: Int64) throws -> Data? {
-        try database.rows("SELECT bookmark FROM access WHERE id = ?", accessID) { $0.data(0) }.first
+    public func access(_ id: Int64) throws -> ArchiveAccess? {
+        try database.rows("SELECT path, bookmark FROM access WHERE id = ?", id) {
+            ArchiveAccess(path: $0.string(0), bookmark: $0.data(1))
+        }.first
     }
 
     public func formattedNotes(of id: Song.ID) throws -> Data? {
@@ -123,6 +134,8 @@ public actor Archive {
         let created: Date?
         let modified: Date?
 
+        var path: String { file.url.standardizedFileURL.plainPath }
+
         init(_ file: ImportPlan.File) throws {
             self.file = file
             let isScoped = file.url.startAccessingSecurityScopedResource()
@@ -137,34 +150,50 @@ public actor Archive {
         }
     }
 
-    /// Adds files, with a copy in the library if `copying` is true. `bookmark` is the saved permission to read them,
-    /// and the path that it is for. `progress` gets the number of files done so far.
-    public func importFiles(_ files: [ImportPlan.File], copying: Bool, bookmark: (path: String, data: Data)? = nil,
+    /// Adds files, with a copy in the library if `copying` is true. `access` is the saved permission to read the files, or
+    /// the folders that they are in. `progress` gets the number of files done so far.
+    public func importFiles(_ files: [ImportPlan.File], copying: Bool, access: [ArchiveAccess] = [],
                             progress: @Sendable (Int) -> Void = { _ in }) async -> ImportReport {
         var report = ImportReport()
         do {
-            let access = try bookmark.map { bookmark in
-                try database.run("""
-                    INSERT INTO access (path, bookmark) VALUES (?, ?)
-                    ON CONFLICT (path) DO UPDATE SET bookmark = excluded.bookmark
-                    """, bookmark.path, bookmark.data)
-                return try database.rows("SELECT id FROM access WHERE path = ?", bookmark.path) { $0.int64(0) }[0]
-            }
+            var accessIDs: [String: Int64] = [:]
+            try database.transaction { for item in access { accessIDs[item.path] = try save(item) } }
             let batchSize = 50
             for start in stride(from: 0, to: files.count, by: batchSize) {
                 try Task.checkCancellation()
                 let batch = Array(files[start..<min(start + batchSize, files.count)])
                 let results = await Self.read(batch)
-                try store(results, copying: copying, access: access, report: &report)
+                try store(results, copying: copying, access: accessIDs, report: &report)
                 progress(start + batch.count)
             }
         } catch is CancellationError {
-            report.stopReason = "The import was stopped."
+            report.stopReason = .user
         } catch {
             let isFull = (error as? CocoaError)?.code == .fileWriteOutOfSpace || (error as? SQLiteError)?.isFull == true
-            report.stopReason = isFull ? "The disk with the library is full." : error.localizedDescription
+            report.stopReason = .error(isFull ? "The disk with the library is full." : error.localizedDescription)
         }
         return report
+    }
+
+    private func save(_ access: ArchiveAccess) throws -> Int64 {
+        try database.run("""
+            INSERT INTO access (path, bookmark) VALUES (?, ?) ON CONFLICT (path) DO UPDATE SET bookmark = excluded.bookmark
+            """, access.path, access.bookmark)
+        return try database.rows("SELECT id FROM access WHERE path = ?", access.path) { $0.int64(0) }[0]
+    }
+
+    private func save(_ contents: Contents, asLocationOf id: Int64, access: Int64?) throws {
+        try database.run("""
+            INSERT INTO location (song_id, path, access_id, created, modified, date_added) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (path) DO UPDATE SET song_id = excluded.song_id, created = excluded.created,
+                modified = excluded.modified, access_id = COALESCE(excluded.access_id, access_id)
+            """, id, contents.path, access, contents.created, contents.modified, Date.now)
+    }
+
+    /// Replaces what the library knows about a song's file.
+    private func save(_ contents: Contents, asNewContentsOf id: Int64) throws {
+        try database.run("UPDATE song SET hash = ?, byte_count = ? WHERE id = ?", contents.hash, contents.data.count, id)
+        try database.save(contents.facts, for: id)
     }
 
     /// Reads and analyzes files at the same time, and returns them in order.
@@ -188,7 +217,7 @@ public actor Archive {
     }
 
     /// Adds one batch. If the database has a problem, none of the batch is added.
-    private func store(_ results: [Result<Contents, any Error>], copying: Bool, access: Int64?,
+    private func store(_ results: [Result<Contents, any Error>], copying: Bool, access: [String: Int64],
                        report: inout ImportReport) throws {
         var new = report
         var copies: [String] = []
@@ -221,12 +250,19 @@ public actor Archive {
         report.problems += try finishMoves()
     }
 
-    private func store(_ contents: Contents, copying: Bool, access: Int64?, spelling: inout Spelling, copies: inout [String],
+    private func store(_ contents: Contents, copying: Bool, access: [String: Int64], spelling: inout Spelling, copies: inout [String],
                        report: inout ImportReport) throws {
-        let original = contents.file.url.standardizedFileURL
-        let path = original.path(percentEncoded: false)
-        if path.hasPrefix(url.standardizedFileURL.path(percentEncoded: false).appending("/").replacing("//", with: "/")) {
-            report.knownCount += 1
+        let path = contents.path, package = url.standardizedFileURL.plainPath + "/"
+        if path.hasPrefix(package) {
+            let id = try database.rows("SELECT id FROM song WHERE path = ? COLLATE NOCASE", String(path.dropFirst(package.count))) {
+                $0.int64(0)
+            }.first
+            if let id {
+                report.known.append(id)
+            } else {
+                report.problems.append(ArchiveProblem(fileName: contents.file.url.lastPathComponent,
+                                                      message: "This file is inside the library\u{2019}s own folder."))
+            }
             return
         }
         // Make the copy first, so that the database isn't changed if it fails.
@@ -253,7 +289,7 @@ public actor Archive {
         let id: Int64
         if let same {
             id = same.id
-            if known?.id == id { report.knownCount += 1 } else { report.merged.append(id) }
+            if known?.id == id { report.known.append(id) } else { report.merged.append(id) }
             // A song without a place gets the one that this copy has.
             var details = try database.songs(id)[0].details
             if details.genre == nil && details.subGenre == nil && details.album == nil && contents.file.genre != nil {
@@ -263,26 +299,54 @@ public actor Archive {
             }
         } else if let known, known.isOnlyCopy {
             id = known.id
-            try database.run("UPDATE song SET hash = ?, byte_count = ? WHERE id = ?", contents.hash, contents.data.count, id)
-            try database.save(contents.facts, for: id)
+            try save(contents, asNewContentsOf: id)
             report.updated.append(id)
         } else {
             var details = ArchiveDetails()
             details.keywords = contents.facts.keywords
             place(&details, contents.file, &spelling)
-            id = try database.insertSong(hash: contents.hash, fileName: original.lastPathComponent, byteCount: contents.data.count,
+            id = try database.insertSong(hash: contents.hash, fileName: contents.file.url.lastPathComponent, byteCount: contents.data.count,
                                          date: .now, facts: contents.facts, details: details)
             report.added.append(id)
         }
-        try database.run("""
-            INSERT INTO location (song_id, path, access_id, created, modified, date_added) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (path) DO UPDATE SET song_id = excluded.song_id, created = excluded.created,
-                modified = excluded.modified, access_id = COALESCE(excluded.access_id, access_id)
-            """, id, path, access, contents.created, contents.modified, Date.now)
+        // The permission can be for the file, or for any folder around it.
+        var folder = path
+        while access[folder] == nil && folder.count > 1 { folder = (folder as NSString).deletingLastPathComponent }
+        try save(contents, asLocationOf: id, access: access[folder])
         if let copy {
             try database.run("UPDATE song SET path = ? WHERE id = ?", copy, id)
             try planMove(id, database.songs(id)[0].details)
         }
+    }
+
+    /// Uses a file that the user found for a song, and forgets the old locations that it replaces. Returns false and changes
+    /// nothing if the contents are different, unless `acceptingChanges` is true.
+    public func locate(_ id: Song.ID, at url: URL, access: ArchiveAccess?, replacing old: [Song.Location.ID],
+                       acceptingChanges: Bool) throws -> Bool {
+        let contents = try Contents(ImportPlan.File(url))
+        guard let song = try database.songs(id).first else { return true }
+        if song.hash != contents.hash {
+            try checkIsNew(contents.hash)
+            if !acceptingChanges { return false }
+        }
+        try database.transaction {
+            if song.hash != contents.hash { try save(contents, asNewContentsOf: id) }
+            for location in old { try database.run("DELETE FROM location WHERE id = ? AND song_id = ?", location, id) }
+            try save(contents, asLocationOf: id, access: access.map(save))
+        }
+        return true
+    }
+
+    /// Reads a song again after another app changed its file.
+    public func reread(_ id: Song.ID, from url: URL) throws {
+        let contents = try Contents(ImportPlan.File(url))
+        try checkIsNew(contents.hash)
+        try database.transaction { try save(contents, asNewContentsOf: id) }
+    }
+
+    private func checkIsNew(_ hash: Data) throws {
+        let name = try database.rows("SELECT file_name FROM song WHERE hash = ?", hash) { $0.string(0) }.first
+        if let name { throw ArchiveError.otherSong(name) }
     }
 
     private func place(_ details: inout ArchiveDetails, _ file: ImportPlan.File, _ spelling: inout Spelling) {

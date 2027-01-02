@@ -53,12 +53,12 @@ public struct MIDIFile: Sendable, Equatable {
         self.repairs = repairs
     }
 
-    public init(contentsOf url: URL) throws {
+    public init(contentsOf url: URL) throws { try self.init(data: Self.contents(of: url)) }
+
+    public static func contents(of url: URL) throws -> Data {
         // Check the size first so an oversized file is never read into memory.
-        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize {
-            try Self.checkSize(size)
-        }
-        try self.init(data: Data(contentsOf: url))
+        if let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize { try checkSize(size) }
+        return try Data(contentsOf: url)
     }
 
     public init(data: Data) throws {

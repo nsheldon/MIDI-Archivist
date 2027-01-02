@@ -2,36 +2,25 @@ import MIDIArchivistCore
 import SwiftUI
 
 struct SidebarRow: View {
-    let row: FileLibrary.Row
-    let state: FileLibrary.LoadState?
+    let song: Song
+    let isMissing: Bool
     let isPlaying: Bool
 
     var body: some View {
         HStack(spacing: 4) {
             if isPlaying { symbol("speaker.wave.2.fill", "Playing") }
-            Text(row.url.lastPathComponent)
-                .fontWeight(row.isFolder ? .semibold : nil)
-                .foregroundStyle(row.isFolder ? .secondary : .primary)
-                .truncationMode(.middle)
+            Text(song.fileName).truncationMode(.middle)
+                .foregroundStyle(isMissing ? .secondary : .primary)
             Spacer(minLength: 4)
-            switch state {
-            case .loaded(let loaded): badges(loaded.analysis)
-            case .failed: symbol("xmark.octagon", "This file can't be opened")
-            case nil: EmptyView()
+            if isMissing { symbol("questionmark.folder", "This file can't be found") }
+            if song.facts.hasWarnings { symbol("exclamationmark.triangle", "This file has warnings") }
+            if song.facts.isKaraoke { symbol("music.mic", "Karaoke file") }
+            if let standard = song.facts.standard {
+                StandardBadge(standard: standard, isAssumed: song.facts.isStandardAssumed)
             }
         }
         .lineLimit(1)
-        .padding(.leading, CGFloat(row.depth) * 14)
-        .help(row.url.lastPathComponent)
-        .selectionDisabled(row.isFolder)
-    }
-
-    @ViewBuilder private func badges(_ analysis: FileAnalysis) -> some View {
-        if !analysis.warnings.isEmpty { symbol("exclamationmark.triangle", "This file has warnings") }
-        if analysis.karaoke != nil { symbol("music.mic", "Karaoke file") }
-        if let standard = analysis.sounds.standard {
-            StandardBadge(standard: standard, isAssumed: analysis.sounds.basis.isAssumed)
-        }
+        .help(song.fileName)
     }
 
     private func symbol(_ name: String, _ label: String) -> some View {

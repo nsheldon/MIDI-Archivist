@@ -131,7 +131,7 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
             #expect(try libraryFiles() == ["Rock/a.mid", "Unsorted/c.mid"])
 
             let again = await archive.importFiles(files, copying: true)
-            #expect(again == { var report = ImportReport(); report.knownCount = 3; return report }())
+            #expect(again.known.count == 3 && again.songs.count == 3)
             #expect(try await archive.songs().map(\.locations.count) == [2, 1])
         }
     }
@@ -148,11 +148,15 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
     @Test func withoutCopyingOnlyTheLocationIsKept() async throws {
         try await withLibrary { archive in
             let item = try file("a.mid", "a", "Rock")
-            _ = await archive.importFiles([item], copying: false, bookmark: (root.path(percentEncoded: false), Data([7])))
+            _ = await archive.importFiles([item], copying: false, access: [ArchiveAccess(root, bookmark: Data([7]))])
             var song = try await archive.songs()[0]
             #expect(song.libraryPath == nil)
             #expect(try libraryFiles().isEmpty)
-            #expect(try await archive.bookmark(#require(song.locations[0].accessID)) == Data([7]))
+            let accessID = try #require(song.locations[0].accessID)
+            let access = try #require(try await archive.access(accessID))
+            #expect(access.bookmark == Data([7]))
+            // The folder was moved.
+            #expect(access.file(at: song.locations[0], from: URL(filePath: "/new")).path == "/new/a.mid")
             try await archive.update([song.id]) { $0.genre = "Jazz" }
             #expect(try Data(contentsOf: item.url) == midi("a"))
 
@@ -185,8 +189,43 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
             _ = try await archive.importFiles([file("a.mid", "a")], copying: true)
             let copy = try await archive.file(of: archive.songs()[0])!
             let report = await archive.importFiles([ImportPlan.File(copy)], copying: true)
-            #expect(report.knownCount == 1)
+            #expect(report.known.count == 1)
             #expect(try await archive.songs()[0].locations.count == 1)
+        }
+    }
+
+    @Test func foundFilesReplaceMissingOnes() async throws {
+        try await withLibrary { archive in
+            _ = try await archive.importFiles([file("a.mid", "a"), file("b.mid", "b")], copying: false)
+            let song = try await archive.songs()[0], old = song.locations.map(\.id)
+            let same = try write("moved/a.mid", midi("a")), changed = try write("moved/a2.mid", midi("a2"))
+            #expect(try await archive.locate(song.id, at: same, access: ArchiveAccess(same, bookmark: Data([1])), replacing: old,
+                                             acceptingChanges: false))
+            var found = try #require(try await archive.song(song.id))
+            #expect(found.locations.count == 1 && found.locations[0].path.hasSuffix("moved/a.mid"))
+            #expect(found.locations[0].accessID != nil)
+
+            #expect(try await !archive.locate(song.id, at: changed, access: nil, replacing: [], acceptingChanges: false))
+            #expect(try await archive.song(song.id) == found)
+            #expect(try await archive.locate(song.id, at: changed, access: nil, replacing: [], acceptingChanges: true))
+            found = try #require(try await archive.song(song.id))
+            #expect(found.facts.title == "a2" && found.locations.count == 2)
+
+            let other = root.appending(path: "b.mid")
+            await #expect(throws: ArchiveError.otherSong("b.mid")) {
+                try await archive.locate(song.id, at: other, access: nil, replacing: [], acceptingChanges: true)
+            }
+        }
+    }
+
+    @Test func changedFilesAreReadAgain() async throws {
+        try await withLibrary { archive in
+            _ = try await archive.importFiles([file("a.mid", "a")], copying: true)
+            let song = try await archive.songs()[0], copy = try #require(archive.file(of: song))
+            try midi("edited").write(to: copy)
+            try await archive.reread(song.id, from: copy)
+            let after = try await archive.songs()[0]
+            #expect(after.facts.title == "edited" && after.hash != song.hash && after.byteCount == midi("edited").count)
         }
     }
 
@@ -341,6 +380,24 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
             #expect(places(plan)[0] == ["Games", "Doom", nil])
             plan.usesFolderNames = false
             #expect(places(plan).allSatisfy { $0 == [nil, nil, nil] })
+        }
+    }
+
+    @Test func underscoresCanBecomeSpaces() throws {
+        try withPlan("MIDIs", ["Show_Tunes/TV__Hits/_a_b_/x.mid", "___/y.mid"]) { plan in
+            #expect(plan.hasUnderscores)
+            #expect(places(plan) == [["___", nil, nil], ["Show Tunes", "TV Hits", "a b"]])
+            plan.replacesUnderscores = false
+            #expect(places(plan)[1] == ["Show_Tunes", "TV__Hits", "_a_b_"])
+            plan.usesFolderNames = false
+            plan.genreForAll = "Mine"
+            #expect(places(plan) == [["Mine", nil, nil], ["Mine", nil, nil]])
+        }
+    }
+
+    @Test func librariesAreNotImported() throws {
+        try withPlan("Music", ["Rock/a.mid", "My.midiarchive/Files/Unsorted/b.mid"]) { plan in
+            #expect(plan.files.count == 1)
         }
     }
 

@@ -22,12 +22,16 @@ public struct ImportPlan: Sendable, Equatable {
     }
 
     public var usesFolderNames = true
+    /// The genre of every file if folder names aren't used.
+    public var genreForAll: String?
+    /// Turns "Show_Tunes" into "Show Tunes".
+    public var replacesUnderscores = true
     /// Whether the dropped folder is a genre itself, and not a folder of genres.
     public var isRootGenre: Bool { didSet { if isRootGenre != oldValue { genres = findGenres() } } }
     /// Only genres with folders inside need a choice.
     public private(set) var genres: [Genre] = []
 
-    private let root: String
+    public let root: String
     private let items: [FolderScan.Item]
 
     public init(_ folder: URL, _ scan: FolderScan) {
@@ -42,19 +46,34 @@ public struct ImportPlan: Sendable, Equatable {
         if let index = genres.firstIndex(where: { $0.name == genre }) { genres[index].secondLevel = level }
     }
 
+    public var fileCount: Int { items.count }
+
+    public var hasUnderscores: Bool { items.contains { path($0).prefix(3).contains { $0.contains("_") } } }
+
+    /// A folder's name as it will be in the library.
+    public func name(_ folder: String) -> String {
+        guard replacesUnderscores else { return folder }
+        let words = folder.split { $0 == "_" || $0 == " " }
+        return words.isEmpty ? folder : words.joined(separator: " ")
+    }
+
     public var files: [File] {
         let levels = Dictionary(uniqueKeysWithValues: genres.map { ($0.name, $0.secondLevel) })
         return items.map { item in
             var file = File(url: item.url)
             let names = path(item)
-            guard usesFolderNames, let genre = names.first else { return file }
-            file.genre = genre
+            guard usesFolderNames else {
+                file.genre = genreForAll
+                return file
+            }
+            guard let genre = names.first else { return file }
+            file.genre = name(genre)
             if names.count > 1 {
                 switch levels[genre] ?? .album {
-                case .album: file.album = names[1]
+                case .album: file.album = name(names[1])
                 case .subGenre:
-                    file.subGenre = names[1]
-                    if names.count > 2 { file.album = names[2] }
+                    file.subGenre = name(names[1])
+                    if names.count > 2 { file.album = name(names[2]) }
                 }
             }
             return file

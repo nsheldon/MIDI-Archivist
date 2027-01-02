@@ -38,6 +38,8 @@ public struct FolderScan: Sendable, Equatable {
         }
         items += files.map { Item(url: $0, folders: folders) }
         for subfolder in subfolders {
+            // Songs in a library aren't files to import.
+            if subfolder.pathExtension == Archive.fileExtension { continue }
             scan(subfolder, folders: folders + [subfolder.lastPathComponent])
         }
     }

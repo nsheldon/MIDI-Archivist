@@ -246,7 +246,7 @@ extension SQLiteDatabase {
                 tempo_high, keys, meters, pitch_low, pitch_high, velocity_low, velocity_high, peak_polyphony, controllers,
                 has_aftertouch, has_poly_aftertouch,
                 title, copyright, language, instruments, genre, sub_genre, album, track_number, publisher, year, license,
-                source, catalog_number, made_for, made_with, version, rating, needs_review
+                source, catalog_number, made_for, made_with, version, rating, needs_review, hash
             FROM song \(id == nil ? "" : "WHERE id = ?") ORDER BY id
             """, values: values) { row in
             let id = row.int64(0)
@@ -286,7 +286,7 @@ extension SQLiteDatabase {
             details.needsReview = row.bool(51)
             details.people = people[id] ?? [:]
             details.keywords = keywords[id] ?? []
-            return Song(id: id, fileName: row.string(1), byteCount: row.int(2), dateAdded: row.date(3),
+            return Song(id: id, fileName: row.string(1), hash: row.data(52), byteCount: row.int(2), dateAdded: row.date(3),
                         lastPlayed: row.optional(4, SQLiteDatabase.Row.date), libraryPath: text(5), facts: facts, details: details,
                         notes: notes[id] ?? "", locations: locations[id] ?? [])
         }

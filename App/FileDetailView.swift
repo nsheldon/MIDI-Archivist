@@ -7,6 +7,7 @@ enum DetailTab: String, CaseIterable {
 }
 
 struct FileDetailView: View {
+    let song: Song
     let url: URL
     let loaded: FileLibrary.LoadedFile
     let translator: Translator
@@ -37,7 +38,7 @@ struct FileDetailView: View {
 
     @ViewBuilder private func content(_ tab: DetailTab) -> some View {
         switch tab {
-        case .overview: OverviewTab(url: url, loaded: loaded, translator: translator)
+        case .overview: OverviewTab(song: song, url: url, loaded: loaded, translator: translator)
         case .timing: EventList(rows: EventRow.timing(analysis.details), empty: "No Timing Events",
                                  translator: translator, showsDetail: false)
         case .tracks: TracksTab(analysis: analysis, translator: translator)

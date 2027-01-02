@@ -1,16 +1,24 @@
 # MIDI Archivist
 
-A macOS app for exploring and playing a collection of MIDI files. It shows what is in each file, works out which MIDI standard and sound module it was made for, and plays it on an external synth.
+A macOS app for keeping, exploring and playing a collection of MIDI files. It copies your files into a library sorted by genre and album, shows what is in each file, works out which MIDI standard and sound module it was made for, and plays it on an external synth.
 
 MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.com/nsheldon/MIDI-File-Examiner), a Python app and command-line tool. It is now a separate project, and its history includes that app's. It has no command-line tool.
 
 ## Features
 
+### Library
+- Import files or whole folders, with subfolders up to 6 levels deep, from File > Import or by dragging them onto the window. MIDI files that you open from the Finder are imported too.
+- Use folder names as genres, sub-genres and albums. For each genre, you choose whether the folders inside it are sub-genres or albums.
+- Browse by genre, sub-genre and album in columns above the file list, which scroll sideways as in the Finder.
+- Exact copies become one entry that remembers where every copy is, with its dates.
+- Keep the files in the library, or turn off copying in Settings and only point to your own files. The app never changes your own files.
+- If a file that isn't in the library moves, Locate finds it again. Importing a moved folder again finds all of its files.
+- The library is one document that opens with a double-click. Inside it are an SQLite database and the files, in folders by genre and album.
+
 ### Files
-- Open files or whole folders, with subfolders up to 6 levels deep, from the Open dialog or by dragging them onto the window.
 - Filter the list by standard, assumed standard, warnings and karaoke. Search for text in file names, lyrics, track names and patch names. The Advanced window also filters by length, notes, tempo, key, time signature, controllers, SysEx bytes and more.
 - Open many files with damaged or nonstandard data. A warning says what was repaired.
-- Double-click a file to play it, or choose another app in Settings to open it in. macOS only allows this for apps that say they open MIDI files. Control-click one to show it in the Finder.
+- Double-click a file to play it, or choose another app in Settings to open it in. macOS only allows this for apps that say they open MIDI files. Control-click one to show it in the Finder or remove it from the library.
 
 ### Details
 - Detects GM, GM2, Roland GS and Yamaha XG, and the oldest Sound Canvas or the lowest XG level that has every sound the song uses.

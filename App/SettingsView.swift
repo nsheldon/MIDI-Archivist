@@ -10,13 +10,14 @@ enum SettingsTab: String {
 }
 
 struct SettingsView: View {
+    let library: FileLibrary
     let devices: MIDIDevices
     let opener: FileOpener
     @AppStorage(SettingsTab.key) private var tab = SettingsTab.general
 
     var body: some View {
         TabView(selection: $tab) {
-            GeneralSettings(opener: opener)
+            GeneralSettings(library: library, opener: opener)
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(SettingsTab.general)
             MIDISettings(devices: devices)
@@ -29,6 +30,8 @@ struct SettingsView: View {
 }
 
 struct GeneralSettings: View {
+    let library: FileLibrary
+    @AppStorage(FileLibrary.copiesFilesKey) private var copiesFiles = true
     let opener: FileOpener
     @State private var isChoosingApp = false
 
@@ -36,6 +39,21 @@ struct GeneralSettings: View {
 
     var body: some View {
         Form {
+            Section {
+                LabeledContent("Library") {
+                    if let url = library.url {
+                        Text(library.name).help(url.path(percentEncoded: false))
+                        Button("Show in Finder") { FileOpener.showInFinder(url) }
+                    } else {
+                        Text("None")
+                    }
+                }
+                Toggle("Copy files into the library", isOn: $copiesFiles)
+            } footer: {
+                SettingsNote(copiesFiles ? "Imported files are copied, and your own files don\u{2019}t change."
+                             : "Imported files stay where they are, and the library points to them. They can\u{2019}t be played if you "
+                                + "move or delete them. Files that were copied before stay in the library.")
+            }
             Section {
                 Picker("Double-clicking a file", selection: selection) {
                     Text("Plays it in MIDI Archivist").tag(Choice.builtIn)

@@ -34,7 +34,7 @@ struct PlayerView: View {
                     VStack(spacing: 0) {
                         if let karaoke = song.karaoke {
                             KaraokeView(player: player, song: song, timeline: karaoke).frame(height: height)
-                            ResizeHandle(height: height, limits: limits) { karaokeHeight = $0 }
+                            ResizeHandle(name: "lyrics", height: height, limits: limits) { karaokeHeight = $0 }
                         }
                         ChannelRow(player: player, song: song).padding(.vertical, 8)
                         Divider()
@@ -146,41 +146,6 @@ private struct TransportView: View {
     private func label(_ seconds: Double) -> String {
         Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: .minuteSecond))
     }
-}
-
-/// The bar between the lyrics and the channels. Drag it to make room for more lines.
-private struct ResizeHandle: View {
-    let height: Double
-    let limits: ClosedRange<Double>
-    let onChange: (Double) -> Void
-    /// The height when the drag began.
-    @State private var start: Double?
-
-    var body: some View {
-        Capsule()
-            .fill(.tertiary)
-            .frame(width: 40, height: 4)
-            .frame(maxWidth: .infinity, minHeight: 12)
-            .background(.bar)
-            .overlay(alignment: .top) { Divider() }
-            .overlay(alignment: .bottom) { Divider() }
-            .contentShape(.rect)
-            .onHover { $0 ? NSCursor.resizeUpDown.push() : NSCursor.pop() }
-            // The bar itself moves, so measure the drag in the window.
-            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
-                .onChanged { drag in
-                    let start = start ?? height
-                    self.start = start
-                    resize(to: start + drag.translation.height)
-                }
-                .onEnded { _ in start = nil })
-            .help("Drag to resize the lyrics")
-            .accessibilityElement()
-            .accessibilityLabel("Lyrics height")
-            .accessibilityAdjustableAction { resize(to: height + ($0 == .increment ? 40 : -40)) }
-    }
-
-    private func resize(to height: Double) { onChange(min(max(height, limits.lowerBound), limits.upperBound)) }
 }
 
 /// Turns MIDI channels and SysEx on or off, and shows which ones are busy.

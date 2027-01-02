@@ -79,33 +79,34 @@ private struct PresenceButton: View {
     }
 }
 
-/// The file count and Clear button below the file list.
+/// The file count below the file list, and the progress of an import.
 struct SidebarFooter: View {
     let library: FileLibrary
 
     var body: some View {
-        if !library.rows.isEmpty {
-            HStack {
-                if library.isLoading {
-                    ProgressView(value: Double(library.states.count), total: Double(max(library.fileCount, 1)))
-                        .frame(width: 50)
-                }
-                Text(count).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        HStack {
+            if let progress = library.progress {
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))).frame(width: 60)
+                Text("Importing \(progress.total.formatted())\u{2026}")
                 Spacer()
-                Button("Clear") { library.removeAll() }
+                Button("Stop") { library.stopImport() }
                     .controlSize(.small)
-                    .help("Remove all files from the list")
+                    .help("Stop the import. Files that are already in the library stay there.")
+            } else {
+                Text(count)
+                Spacer()
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.bar)
         }
+        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+        .padding(.horizontal, 10)
+        .frame(height: 30)
+        .background(.bar)
     }
 
     private var count: String {
-        let total = library.fileCount
+        let total = library.songs.count, visible = library.visibleSongs.count
         let files = "\(total.formatted()) \(total == 1 ? "file" : "files")"
-        return library.filter.isActive ? "\(library.visibleFileCount.formatted()) of \(files)" : files
+        return visible == total ? files : "\(visible.formatted()) of \(files)"
     }
 }
 
