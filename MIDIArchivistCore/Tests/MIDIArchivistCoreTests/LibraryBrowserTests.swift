@@ -34,7 +34,7 @@ import Testing
 
     @Test func columnsFillFromLeftToRight() {
         let start = browse(place())
-        #expect(text(start.items(.genre)) == ["All 6", "Games 1", "Show 4", "None 1"])
+        #expect(text(start.items(.genre)) == ["All 6", "None 1", "Games 1", "Show 4"])
         #expect(start.items(.subGenre).isEmpty && start.items(.album).isEmpty)
         #expect(start.songs.count == 6)
 
@@ -44,7 +44,7 @@ import Testing
         #expect(show.songs.map(\.id) == [1, 2, 3, 6])
 
         let all = browse(place(.name("Show"), .all))
-        #expect(text(all.items(.album)) == ["All 4", "Hits 3", "None 1"])
+        #expect(text(all.items(.album)) == ["All 4", "None 1", "Hits 3"])
         // An album is in the order of its tracks.
         #expect(browse(place(.all, .all, .name("Hits"))).songs.map(\.id) == [2, 1, 6])
         #expect(browse(place(.none)).songs.map(\.id) == [5])
@@ -54,8 +54,22 @@ import Testing
     @Test func theFilterNarrowsColumns() {
         let browser = browse(place(.name("Games"))) { $0.details.genre == "Show" }
         // The chosen genre stays in the list.
-        #expect(text(browser.items(.genre)) == ["All 3", "Games 0", "Show 3"])
+        #expect(text(browser.items(.genre)) == ["All 3", "None 0", "Games 0", "Show 3"])
         #expect(browser.songs.isEmpty)
+    }
+
+    @Test func songsWithoutAGenreCanAlwaysBeChosen() {
+        func genres(_ songs: [Song], _ place: LibraryBrowser.Place) -> [String] {
+            text(LibraryBrowser(songs, isMatch: { _ in true }, place: place).items(.genre))
+        }
+        #expect(genres([song(1, nil), song(2, nil)], place()) == ["All 2", "None 2"])
+        #expect(genres([song(1, "Show")], place()) == ["All 1", "None 0", "Show 1"])
+
+        // The choice stays after the last of these songs gets a genre.
+        var here = place(.none, .none)
+        here.update(for: [song(1, "Show")])
+        #expect(here == place(.none))
+        #expect(LibraryBrowser([song(1, "Show")], isMatch: { _ in true }, place: here).songs.isEmpty)
     }
 
     @Test func choosingClearsLaterColumns() {

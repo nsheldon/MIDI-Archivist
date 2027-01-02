@@ -11,35 +11,35 @@ struct ArchiveTab: View {
     var body: some View {
         Form {
             Section("Place in the Library") {
-                row(.genre, "Genre", suggestions: library.names(.genre, in: library.songs))
-                row(.subGenre, "Sub-Genre", suggestions: library.names(.subGenre, in: related(\.genre)))
-                row(.album, "Album", suggestions: library.names(.album, in: related(\.genre)))
-                row(.trackNumber, "Track number")
+                row(.genre, suggestions: library.names(.genre, in: library.songs))
+                row(.subGenre, suggestions: library.names(.subGenre, in: related(\.genre)))
+                row(.album, suggestions: library.names(.album, in: related(\.genre)))
+                row(.trackNumber)
             }
             Section("Song") {
-                row(.title, "Title")
-                row(.originalArtist, "Original artist")
-                row(.performers, "Performers")
-                row(.writers, "Writers")
-                row(.lyricists, "Lyricists")
-                row(.arrangers, "Arrangers")
-                row(.transcribers, "Transcribers")
-                row(.publisher, "Publisher")
-                row(.year, "Year")
-                row(.catalogNumber, "Opus or catalog number")
-                row(.language, "Language")
-                row(.copyright, "Copyright")
-                row(.license, "License")
+                row(.title)
+                row(.originalArtist)
+                row(.performers)
+                row(.writers)
+                row(.lyricists)
+                row(.arrangers)
+                row(.transcribers)
+                row(.publisher)
+                row(.year)
+                row(.catalogNumber)
+                row(.language)
+                row(.copyright)
+                row(.license)
             }
             Section("MIDI File") {
-                row(.instruments, "Instruments needed")
-                row(.madeFor, "Made for", prompt: "Such as SC-88 or MU80")
-                row(.madeWith, "Made with", prompt: "Sequencer software")
-                row(.version, "Version")
-                row(.source, "Source", prompt: "Where the file came from")
+                row(.instruments)
+                row(.madeFor, prompt: "Such as SC-88 or MU80")
+                row(.madeWith, prompt: "Sequencer software")
+                row(.version)
+                row(.source, prompt: "Where the file came from")
             }
             Section("Organizing") {
-                row(.keywords, "Keywords", prompt: "Put commas between keywords", suggestions: library.keywords)
+                row(.keywords, prompt: "Put commas between keywords", suggestions: library.keywords)
                 LabeledContent("Rating") {
                     RatingControl(rating: songs.allSatisfy { $0.details.rating == songs[0].details.rating } ? songs[0].details.rating : nil) { rating in
                         library.change(ids, "Change Rating") { $0.rating = rating }
@@ -60,8 +60,8 @@ struct ArchiveTab: View {
         .onDisappear { library.commitEdits() }
     }
 
-    private func row(_ field: DetailField, _ label: String, prompt: String = "", suggestions: [String] = []) -> some View {
-        DetailRow(library: library, field: field, label: label, prompt: prompt, ids: ids, value: field.shared(by: songs),
+    private func row(_ field: DetailField, prompt: String = "", suggestions: [String] = []) -> some View {
+        DetailRow(library: library, field: field, label: field.title, prompt: prompt, ids: ids, value: field.shared(by: songs),
                   replacesFileValue: songs.contains(where: field.replacesFileValue), suggestions: suggestions)
     }
 
@@ -193,6 +193,36 @@ private struct RatingControl: View {
             case .decrement: change(max((rating ?? 0) - 1, 0))
             @unknown default: break
             }
+        }
+    }
+}
+
+extension DetailField {
+    var title: String {
+        switch self {
+        case .genre: "Genre"
+        case .subGenre: "Sub-Genre"
+        case .album: "Album"
+        case .trackNumber: "Track number"
+        case .title: "Title"
+        case .originalArtist: "Original artist"
+        case .performers: "Performers"
+        case .writers: "Writers"
+        case .lyricists: "Lyricists"
+        case .arrangers: "Arrangers"
+        case .transcribers: "Transcribers"
+        case .publisher: "Publisher"
+        case .year: "Year"
+        case .catalogNumber: "Opus or catalog number"
+        case .language: "Language"
+        case .copyright: "Copyright"
+        case .license: "License"
+        case .instruments: "Instruments needed"
+        case .madeFor: "Made for"
+        case .madeWith: "Made with"
+        case .version: "Version"
+        case .source: "Source"
+        case .keywords: "Keywords"
         }
     }
 }

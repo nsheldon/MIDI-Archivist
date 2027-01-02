@@ -18,6 +18,7 @@ struct FilterPanel: View {
                 PresenceButton(presence: $filter.assumedStandard, symbol: "questionmark", name: "files with an assumed standard")
                 PresenceButton(presence: $filter.warnings, symbol: "exclamationmark.triangle", name: "files with warnings")
                 PresenceButton(presence: $filter.karaoke, symbol: "music.mic", name: "karaoke files")
+                PresenceButton(presence: $filter.needsReview, symbol: "flag", name: "files that need review")
                 Spacer()
                 Button("Reset") { filter = FileFilter() }
                     .disabled(!filter.isActive)
@@ -25,9 +26,9 @@ struct FilterPanel: View {
                 Button { isAdvancedPresented = true } label: {
                     Text(filter.hasAdvancedRules ? "Advanced \u{25CF}" : "Advanced\u{2026}").fixedSize()
                 }
-                .help(filter.hasAdvancedRules ? "Advanced filters are on" : "Filter by length, notes, tempo and more")
+                .help(filter.hasAdvancedRules ? "Advanced filters are on" : "Filter by details, length, notes, tempo and more")
             }
-            SearchField(text: $filter.text, prompt: "Search file names, text and lyrics")
+            SearchField(text: $filter.text, prompt: "Search names, lyrics, details and notes")
         }
         .toggleStyle(.button)
         .controlSize(.small)

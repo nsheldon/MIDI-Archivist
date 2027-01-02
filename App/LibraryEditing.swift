@@ -81,6 +81,34 @@ extension FileLibrary {
         edit(ids, "Rename \(level.title)", following: browser.contents) { try await $0.set(field, to: name, replacing: "", of: ids) }
     }
 
+    struct Keyword: Identifiable {
+        let name: String
+        let count: Int
+        var id: String { name }
+    }
+
+    /// Every keyword in the library, with the number of songs that have it.
+    var keywordCounts: [Keyword] {
+        let songs = Dictionary(grouping: songs.flatMap(\.details.keywords), by: \.self)
+        return keywords.map { Keyword(name: $0, count: songs[$0]!.count) }
+    }
+
+    func songs(withKeywords names: Set<String>) -> [Song] { songs.filter { !names.isDisjoint(with: $0.details.keywords) } }
+
+    /// Renames or merges keywords, or removes them from all songs if there is no new name.
+    func replaceKeywords(_ names: Set<String>, with new: String?) {
+        commitEdits()
+        let ids = songs(withKeywords: names).map(\.id), old = Array(names)
+        let action = new == nil ? "Delete" : names.count == 1 ? "Rename" : "Merge"
+        edit(ids, "\(action) \(names.count == 1 ? "Keyword" : "Keywords")") { try await $0.update(ids) { $0.replaceKeywords(old, with: new) } }
+    }
+
+    func showSongs(withKeyword name: String) {
+        place = LibraryBrowser.Place()
+        filter = FileFilter()
+        filter.details = [DetailRule(.detail(.keywords), .equals, name)]
+    }
+
     /// Runs one change after the other. The columns go along with the songs in `followed`.
     private func edit(_ ids: [Song.ID], _ name: String, following followed: [Song.ID] = [], isUndo: Bool = false,
                       _ change: @escaping @Sendable (Archive) async throws -> [ArchiveProblem]) {

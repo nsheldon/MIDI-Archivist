@@ -203,10 +203,15 @@ extension SQLiteDatabase {
             }
         }
         for (position, name) in details.keywords.enumerated() {
-            // A keyword keeps the spelling it was first used with.
-            try run("INSERT OR IGNORE INTO keyword (name, name_key) VALUES (?, ?)", name, name.nameKey)
+            try run("""
+                INSERT INTO keyword (name, name_key) VALUES (?, ?) ON CONFLICT (name_key) DO UPDATE SET name = excluded.name
+                """, name, name.nameKey)
             try run("INSERT INTO song_keyword SELECT ?, ?, id FROM keyword WHERE name_key = ?", id, position, name.nameKey)
         }
+    }
+
+    func removeUnusedKeywords() throws {
+        try run("DELETE FROM keyword WHERE id NOT IN (SELECT keyword_id FROM song_keyword)")
     }
 
     /// One song, or all of them in the order they were added.

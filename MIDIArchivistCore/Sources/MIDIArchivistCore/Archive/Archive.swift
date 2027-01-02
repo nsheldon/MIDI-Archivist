@@ -399,6 +399,7 @@ public actor Archive {
                 try database.save(details, for: id)
                 try planMove(id, details)
             }
+            try database.removeUnusedKeywords()
         }
     }
 
@@ -435,6 +436,7 @@ public actor Archive {
             }
             try database.run("DELETE FROM song WHERE id = ?", id)
         }
+        try database.removeUnusedKeywords()
         return problems
     }
 
@@ -557,6 +559,7 @@ public actor Archive {
 /// Keeps one spelling for names that differ only in case, so that "rock" joins "Rock".
 private struct Spelling {
     private var names: [[String]: String] = [:]
+    private var keywords: [String: String] = [:]
 
     init(_ database: SQLiteDatabase, leavingOut ids: Set<Int64> = []) throws {
         _ = try database.rows("""
@@ -565,11 +568,21 @@ private struct Spelling {
             if ids.contains(row.int64(0)) { return }
             _ = resolve([1, 2, 3].map { row.optional($0, SQLiteDatabase.Row.string) })
         }
+        _ = try database.rows("SELECT song_id, name FROM song_keyword JOIN keyword ON keyword.id = keyword_id") { row in
+            if !ids.contains(row.int64(0)) { _ = resolve(keyword: row.string(1)) }
+        }
     }
 
     mutating func apply(to details: inout ArchiveDetails) {
         let names = resolve([details.genre, details.subGenre, details.album])
         (details.genre, details.subGenre, details.album) = (names[0], names[1], names[2])
+        details.keywords = details.keywords.map { resolve(keyword: $0) }
+    }
+
+    private mutating func resolve(keyword name: String) -> String {
+        if let existing = keywords[name.nameKey] { return existing }
+        keywords[name.nameKey] = name
+        return name
     }
 
     /// The same sub-genre or album can have another spelling in another genre.

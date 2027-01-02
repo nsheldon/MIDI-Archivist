@@ -39,6 +39,21 @@ public struct ArchiveDetails: Sendable, Equatable {
 
     public init() {}
 
+    /// Everything the user wrote, except the track number, because a search for a number would find too many of them.
+    var texts: [String] {
+        [title, copyright, language, genre, subGenre, album, publisher, year, license, source, catalogNumber, madeFor, madeWith,
+         version].compactMap { $0 } + (instruments ?? []) + people.values.flatMap { $0 } + keywords
+    }
+
+    /// Removes keywords, and puts another one in their place if there is a name for it.
+    public mutating func replaceKeywords(_ old: [String], with new: String?) {
+        let keys = Set(old.map(\.nameKey))
+        guard let index = keywords.firstIndex(where: { keys.contains($0.nameKey) }) else { return }
+        if let new { keywords[index] = new }
+        let kept = new == nil ? nil : index
+        keywords = keywords.enumerated().filter { $0.offset == kept || !keys.contains($0.element.nameKey) }.map(\.element)
+    }
+
     /// Without extra spaces and empty or repeated values.
     func cleaned() -> ArchiveDetails {
         var details = self

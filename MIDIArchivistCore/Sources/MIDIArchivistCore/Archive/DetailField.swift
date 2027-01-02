@@ -65,6 +65,16 @@ public enum DetailField: String, Sendable, CaseIterable {
         }
     }
 
+    /// Each name, keyword or instrument on its own. Empty if the song has nothing in this field.
+    func values(of song: Song) -> [String] {
+        switch kind {
+        case .people(let role): song.details.people[role] ?? []
+        case .instruments: song.instruments
+        case .keywords: song.details.keywords
+        default: [text(of: song)].filter { !$0.isEmpty }
+        }
+    }
+
     public func shared(by songs: [Song]) -> Shared {
         guard let first = songs.first else { return Shared(text: "", isMixed: false) }
         if case .keywords = kind {

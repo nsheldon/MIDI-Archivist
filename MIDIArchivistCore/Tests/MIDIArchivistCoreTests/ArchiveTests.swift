@@ -256,6 +256,34 @@ private func midi(_ text: String, sysEx: [UInt8] = [], extra: [UInt8] = []) -> D
         }
     }
 
+    @Test func keywordsAreRenamedAndMerged() async throws {
+        try await withLibrary { archive in
+            let ids = try await archive.importFiles([file("a.mid", "a"), file("b.mid", "b"), file("c.mid", "c")], copying: false).added
+            func set(_ keywords: [[String]]) async throws {
+                for (id, names) in zip(ids, keywords) { try await archive.update([id]) { $0.keywords = names } }
+            }
+            func replace(_ old: [String], _ new: String?) async throws { try await archive.update(ids) { $0.replaceKeywords(old, with: new) } }
+            func keywords() async throws -> [[String]] { try await archive.songs().map(\.details.keywords) }
+
+            try await set([["Live", "jazz", "Fast"], ["Jazz"], ["Fast"]])
+            #expect(try await keywords() == [["Live", "jazz", "Fast"], ["jazz"], ["Fast"]])
+            let before = Dictionary(uniqueKeysWithValues: try await archive.songs().map { ($0.id, $0.details) })
+            // Only the capital letters change.
+            try await replace(["jazz"], "Jazz")
+            #expect(try await keywords() == [["Live", "Jazz", "Fast"], ["Jazz"], ["Fast"]])
+            try await replace(["JAZZ", "Live"], "fast")
+            #expect(try await keywords() == [["fast"], ["fast"], ["fast"]])
+            _ = try await archive.restore(before)
+            #expect(try await keywords() == [["Live", "jazz", "Fast"], ["jazz"], ["Fast"]])
+
+            try await replace(["jazz"], nil)
+            #expect(try await keywords() == [["Live", "Fast"], [], ["Fast"]])
+            // The old spelling is gone, because no song has it.
+            try await set([["Live"], ["JAZZ"]])
+            #expect(try await keywords() == [["Live"], ["JAZZ"], ["Fast"]])
+        }
+    }
+
     @Test func fieldsAreEditedAsText() async throws {
         try await withLibrary { archive in
             _ = try await archive.importFiles([file("a.mid", "a", "Rock"), file("b.mid", "b", "Rock")], copying: true)

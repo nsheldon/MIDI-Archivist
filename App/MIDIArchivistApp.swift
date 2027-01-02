@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let library = FileLibrary()
     /// Set by the main window, which may be closed when files arrive.
     var showMainWindow: (() -> Void)?
+    private(set) lazy var keywords = KeywordsWindow(library: library) { [weak self] in self?.showMainWindow?() }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         library.receive(urls)
@@ -47,6 +48,11 @@ struct MIDIArchivistApp: App {
                 Divider()
                 Button("Import…") { library.chooseFiles() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                    .disabled(!library.isOpen)
+            }
+            CommandGroup(before: .windowList) {
+                Button("Keywords") { delegate.keywords.show() }
+                    .keyboardShortcut("k", modifiers: [.command, .option])
                     .disabled(!library.isOpen)
             }
             PlaybackCommands(library: library, player: player)

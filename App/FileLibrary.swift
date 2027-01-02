@@ -48,13 +48,23 @@ final class FileLibrary {
     private(set) var shown: Shown?
     private(set) var progress: ImportProgress?
 
-    var filter = FileFilter() { didSet { if filter != oldValue { filterSongs() } } }
+    var filter = FileFilter() {
+        didSet {
+            if filter == oldValue { return }
+            kept = []
+            filterSongs()
+        }
+    }
     var place = LibraryBrowser.Place() { didSet { if place != oldValue { browse() } } }
     var selection: Set<Song.ID> = [] {
         didSet {
             if selection == oldValue { return }
             commitEdits()
             showSelection()
+            if !kept.isSubset(of: selection) {
+                kept.formIntersection(selection)
+                filterSongs()
+            }
         }
     }
     /// Goes up after every edit, even if it changed nothing.
@@ -82,6 +92,8 @@ final class FileLibrary {
     private var originals: OriginalFiles?
     /// Songs that the filter lets through. Nil if there is no filter.
     private var matches: Set<Song.ID>?
+    /// Selected songs that stay in the list although an edit made them stop matching the filter.
+    private var kept: Set<Song.ID> = []
     private var isStarted = false
     private var openTask: Task<Void, Never>?
     private var showTask: Task<Void, Never>?
@@ -162,7 +174,7 @@ final class FileLibrary {
         await originals?.close()
         if archive != nil { url?.stopAccessingSecurityScopedResource() }
         (archive, originals, url, played) = (nil, nil, nil, nil)
-        (selection, shown, missing) = ([], nil, [])
+        (selection, shown, missing, kept) = ([], nil, [], [])
         (place, filter) = (LibraryBrowser.Place(), FileFilter())
     }
 
@@ -202,8 +214,14 @@ final class FileLibrary {
         place.update(for: songs)
         let ids = Set(songs.map(\.id))
         if !selection.isSubset(of: ids) { selection.formIntersection(ids) }
-        filterSongs()
+        refilter()
         updateShown()
+    }
+
+    /// Filters again after songs changed. The selected ones stay, or the user couldn't finish editing them.
+    private func refilter() {
+        if let matches { kept = selection.intersection(matches) }
+        filterSongs()
     }
 
     /// The columns go along with the songs in `followed`, if they are still selected or nothing is.
@@ -236,7 +254,7 @@ final class FileLibrary {
     }
 
     private func filterSongs() {
-        matches = filter.isActive ? Set(songs.filter { filter.matches($0.facts, fileName: $0.fileName) }.map(\.id)) : nil
+        matches = filter.isActive ? Set(songs.filter { filter.matches($0) }.map(\.id)).union(kept) : nil
         browse()
     }
 
@@ -302,7 +320,7 @@ final class FileLibrary {
     func replace(_ song: Song) {
         guard let index = songs.firstIndex(where: { $0.id == song.id }) else { return }
         songs[index] = song
-        filterSongs()
+        refilter()
         updateShown()
     }
 

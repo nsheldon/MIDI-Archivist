@@ -55,9 +55,9 @@ public struct LibraryBrowser: Sendable {
             }
         }
 
-        /// Clears choices that no song has anymore.
+        /// Clears choices that no song has anymore. Songs without a genre can always be chosen, even if there are none.
         public mutating func update(for songs: [Song]) {
-            while let last = choices.last, last != .all, !songs.contains(where: { includes($0) }) { choices.removeLast() }
+            while let last = choices.last, last != .all, choices != [.none], !songs.contains(where: { includes($0) }) { choices.removeLast() }
         }
 
         /// Keeps songs in the list after they were edited, by going where they are now.
@@ -104,7 +104,8 @@ public struct LibraryBrowser: Sendable {
         let songs = all.map { (song: $0, isMatch: isMatch($0)) }
         columns = Level.allCases.map { level in
             if level != .genre && place[Level(rawValue: level.rawValue - 1)!] == nil { return [] }
-            var names: [Choice: String] = [:], counts: [Choice: Int] = [:], total = 0
+            // Songs without a genre always have an item, so that the user can find them and drop others there.
+            var names: [Choice: String] = level == .genre ? [.none: ""] : [:], counts: [Choice: Int] = [:], total = 0
             for (song, isMatch) in songs where place.includes(song, before: level) {
                 let name = level.name(of: song), choice = name.map(Choice.name) ?? .none
                 if names[choice] == nil { names[choice] = name ?? "" }
@@ -112,11 +113,11 @@ public struct LibraryBrowser: Sendable {
             }
             // The chosen item stays, even if the filter leaves nothing in it.
             let items = names.map { Item(choice: $0, name: $1, count: counts[$0] ?? 0) }
-                .filter { $0.count > 0 || $0.choice == place[level] }
+                .filter { $0.count > 0 || $0.choice == place[level] || (level == .genre && $0.choice == .none) }
             let named = items.filter { $0.choice != .none }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            // "None" would be the same as "All" if nothing has a name.
-            let none = items.filter { $0.choice == .none && (!named.isEmpty || place[level] == Choice.none) }
-            return [Item(choice: .all, name: "", count: total)] + named + none
+            // In the other columns, "None" would be the same as "All" if nothing has a name.
+            let none = items.filter { $0.choice == .none && (level == .genre || !named.isEmpty || place[level] == Choice.none) }
+            return [Item(choice: .all, name: "", count: total)] + none + named
         }
         var visible = songs.filter { $0.isMatch && place.includes($0.song) }.map(\.song)
         if case .named = place[.album] {

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MIDIArchivistCore
 
@@ -18,11 +19,21 @@ private let gmOn = MIDIEvent.Kind.sysEx([0x7E, 0x7F, 0x09, 0x01])
 private let gsReset = MIDIEvent.Kind.sysEx([0x41, 0x10, 0x42, 0x12, 0x40, 0x00, 0x7F, 0x00, 0x41])
 private let xgOn = MIDIEvent.Kind.sysEx([0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x00])
 
-private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> Void) -> Bool {
+private func song(_ analysis: FileAnalysis, _ fileName: String = "a.mid", added: Date = .now, played: Date? = nil, notes: String = "",
+                  _ change: (inout ArchiveDetails) -> Void = { _ in }) -> Song {
+    var details = ArchiveDetails()
+    change(&details)
+    return Song(id: 1, fileName: fileName, hash: Data(), byteCount: 0, dateAdded: added, lastPlayed: played, libraryPath: nil,
+                facts: SongFacts(analysis), details: details, notes: notes, locations: [])
+}
+
+private func matches(_ song: Song, _ change: (inout FileFilter) -> Void) -> Bool {
     var filter = FileFilter()
     change(&filter)
-    return filter.matches(SongFacts(analysis))
+    return filter.matches(song)
 }
+
+private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> Void) -> Bool { matches(song(analysis), change) }
 
 @Suite struct FileFilterTests {
     private let gm = analysis([gmOn, program(1, 5), note(60)])
@@ -32,7 +43,7 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
     private let unknown = analysis([])
 
     @Test func emptyFilterMatchesEverything() {
-        for file in [gm, gs, xg, assumed, unknown] { #expect(FileFilter().matches(SongFacts(file))) }
+        for file in [gm, gs, xg, assumed, unknown] { #expect(FileFilter().matches(song(file))) }
         #expect(!FileFilter().isActive)
     }
 
@@ -83,9 +94,7 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
 
     @Test func textFindsFileNames() {
         func matches(_ text: String, _ name: String) -> Bool {
-            var filter = FileFilter()
-            filter.text = text
-            return filter.matches(SongFacts(gm), fileName: name)
+            MIDIArchivistCoreTests.matches(song(gm, name)) { $0.text = text }
         }
         #expect(matches("funk", "FUNKHARD.MID"))
         #expect(matches("funkhard.mid", "FUNKHARD.MID"))
@@ -104,6 +113,85 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
         #expect(!filter.hasAdvancedRules)
         filter.controllers = [7]
         #expect(filter.hasAdvancedRules)
+    }
+
+    @Test func textFindsDetailsAndNotes() {
+        let song = song(gm, notes: "Needs a better drum kit") {
+            $0.people = [.writer: ["Scott Joplin"], .performer: ["Someone Else"]]
+            $0.keywords = ["Ragtime"]
+            $0.genre = "Piano"
+            $0.trackNumber = 88
+        }
+        for text in ["joplin", "someone", "RAGTIME", "piano", "drum kit"] { #expect(matches(song) { $0.text = text }) }
+        for text in ["88", "jazz"] { #expect(!matches(song) { $0.text = text }) }
+
+        for field in DetailField.allCases where field != .trackNumber {
+            var details = ArchiveDetails()
+            field.set("Needle", replacing: "", in: &details, of: song)
+            #expect(matches(song.with(details)) { $0.text = "needle" }, "\(field)")
+        }
+    }
+
+    @Test func detailRules() {
+        let rag = song(gm, notes: "Slow") {
+            $0.people = [.writer: ["Scott Joplin", "Louis Chauvin"]]
+            $0.keywords = ["Acid Jazz", "Live"]
+        }
+        let empty = song(gm)
+        func check(_ song: Song, _ rules: DetailRule...) -> Bool { matches(song) { $0.details = rules } }
+
+        #expect(check(rag, .init(.detail(.writers), .contains, " joplin ")))
+        #expect(!check(rag, .init(.detail(.performers), .contains, "joplin")))
+        #expect(check(rag, .init(.detail(.writers), .equals, "louis chauvin")))
+        #expect(!check(rag, .init(.detail(.keywords), .equals, "jazz")))
+        #expect(check(rag, .init(.detail(.keywords), .contains, "jazz")))
+        #expect(!check(rag, .init(.detail(.keywords), .excludes, "jazz")))
+        #expect(check(empty, .init(.detail(.keywords), .excludes, "jazz")))
+        #expect(check(rag, .init(.notes, .isNotEmpty)) && check(empty, .init(.notes, .isEmpty)))
+        #expect(!check(empty, .init(.notes, .isNotEmpty)) && !check(rag, .init(.notes, .isEmpty)))
+        // A song must match all of the rules, but one without text doesn't count.
+        #expect(!check(rag, .init(.notes, .contains, "slow"), .init(.detail(.genre), .isNotEmpty)))
+        #expect(check(rag, .init(.notes, .contains, "slow"), .init(.detail(.genre), .equals, " ")))
+    }
+
+    @Test func yearsRatingsAndReview() {
+        func dated(_ year: String?) -> Song { song(gm) { $0.year = year } }
+        func between(_ low: Int?, _ high: Int?, _ year: String?) -> Bool {
+            matches(dated(year)) { $0.years.minimum = low; $0.years.maximum = high }
+        }
+        #expect(between(1980, 1989, "1985") && between(1980, 1989, "about 1985") && between(1989, nil, "1985-1990"))
+        #expect(!between(1980, 1989, "1990") && !between(1980, nil, nil) && !between(nil, 1989, "unknown"))
+        #expect(between(nil, nil, nil))
+
+        let rated = song(gm) { $0.rating = 4; $0.needsReview = true }
+        #expect(matches(rated) { $0.rating.minimum = 4 })
+        #expect(!matches(rated) { $0.rating.minimum = 5 })
+        #expect(!matches(rated) { $0.rating.maximum = 0 })
+        #expect(matches(song(gm)) { $0.rating.maximum = 0 })
+        #expect(matches(rated) { $0.needsReview = .required } && !matches(rated) { $0.needsReview = .excluded })
+
+        var filter = FileFilter()
+        filter.needsReview = .required
+        #expect(!filter.hasAdvancedRules)
+        filter.lastPlayed = .never
+        #expect(filter.hasAdvancedRules)
+    }
+
+    @Test func dates() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func check(_ daysAgo: Double?, _ age: FileFilter.Age) -> Bool {
+            var filter = FileFilter()
+            filter.lastPlayed = age
+            return filter.matches(song(gm, played: daysAgo.map { now.addingTimeInterval($0 * -86_400) }), now: now)
+        }
+        #expect(check(6, .withinDays(7)) && !check(8, .withinDays(7)) && !check(nil, .withinDays(7)))
+        #expect(!check(6, .notWithinDays(7)) && check(8, .notWithinDays(7)) && check(nil, .notWithinDays(7)))
+        #expect(check(nil, .never) && !check(6, .never))
+
+        var filter = FileFilter()
+        filter.dateAdded = .withinDays(1)
+        #expect(filter.matches(song(gm, added: now.addingTimeInterval(-3600)), now: now))
+        #expect(!filter.matches(song(gm, added: now.addingTimeInterval(-90_000)), now: now))
     }
 
     @Test func fileProperties() {

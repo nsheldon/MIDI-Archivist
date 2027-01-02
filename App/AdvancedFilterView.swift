@@ -19,6 +19,38 @@ struct AdvancedFilterView: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                Section("Archive") {
+                    ForEach($draft.details) { $rule in
+                        DetailRuleRow(rule: $rule) { draft.details.removeAll { $0.id == rule.id } }
+                    }
+                    Menu("Add Rule") {
+                        ForEach(DetailRule.Subject.allCases, id: \.self) { subject in
+                            Button(subject.title) { draft.details.append(DetailRule(subject)) }
+                        }
+                    }
+                    .fixedSize()
+                    .help("Filter by a detail or by the notes. Files must match every rule.")
+                    bounds("Year", $draft.years, prompt: "1985", read: Self.count, write: String.init)
+                    Picker("Rating", selection: $draft.rating) {
+                        Text("Any").tag(FileFilter.Bounds<Int>())
+                        Text("Not rated").tag(FileFilter.Bounds(maximum: 0))
+                        ForEach(1...5, id: \.self) { stars in
+                            Text(stars == 5 ? "5 stars" : stars == 1 ? "1 star or more" : "\(stars) stars or more")
+                                .tag(FileFilter.Bounds(minimum: stars))
+                        }
+                    }
+                    Picker("Date added", selection: $draft.dateAdded) {
+                        Text("Any").tag(FileFilter.Age.any)
+                        recentAges
+                    }
+                    Picker("Last played", selection: $draft.lastPlayed) {
+                        Text("Any").tag(FileFilter.Age.any)
+                        Text("Never").tag(FileFilter.Age.never)
+                        recentAges
+                        Text("Not in the last 30 days").tag(FileFilter.Age.notWithinDays(30))
+                        Text("Not in the last year").tag(FileFilter.Age.notWithinDays(365))
+                    }
+                }
                 Section("File") {
                     bounds("Length", $draft.duration, prompt: "m:ss", read: FileFilter.duration, write: Self.duration)
                     choices("Format", [(0, "Type 0"), (1, "Type 1"), (2, "Type 2")], $draft.formats)
@@ -50,7 +82,7 @@ struct AdvancedFilterView: View {
                     presence("Per-note aftertouch", $draft.polyAftertouch)
                 }
                 Section("Search") {
-                    TextField("Text", text: $draft.text, prompt: Text("File names, lyrics, patch names\u{2026}"))
+                    TextField("Text", text: $draft.text, prompt: Text("Names, lyrics, details, notes\u{2026}"))
                     field("SysEx bytes", $draft.sysEx.nonEmpty, prompt: "41 10 42", read: FileFilter.bytes) {
                         $0.map { ($0 < 16 ? "0" : "") + String($0, radix: 16, uppercase: true) }.joined(separator: " ")
                     }
@@ -66,6 +98,7 @@ struct AdvancedFilterView: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Apply") {
+                    draft.details.removeAll { !$0.isComplete }
                     filter = draft
                     dismiss()
                 }
@@ -84,12 +117,20 @@ struct AdvancedFilterView: View {
         cleared.assumedStandard = draft.assumedStandard
         cleared.warnings = draft.warnings
         cleared.karaoke = draft.karaoke
+        cleared.needsReview = draft.needsReview
         draft = cleared
         invalidFields = []
         resets += 1
     }
 
     // MARK: Rows
+
+    @ViewBuilder private var recentAges: some View {
+        Text("In the last 24 hours").tag(FileFilter.Age.withinDays(1))
+        Text("In the last 7 days").tag(FileFilter.Age.withinDays(7))
+        Text("In the last 30 days").tag(FileFilter.Age.withinDays(30))
+        Text("In the last year").tag(FileFilter.Age.withinDays(365))
+    }
 
     private func bounds<Value>(_ label: String, _ bounds: Binding<FileFilter.Bounds<Value>>, prompt: String = "",
                                read: @escaping (String) -> Value?, write: @escaping (Value) -> String) -> some View {
@@ -158,6 +199,49 @@ struct AdvancedFilterView: View {
         let minutes = Int(seconds / 60)
         let rest = seconds - Double(minutes) * 60
         return "\(minutes):" + (rest < 10 ? "0" : "") + number(rest)
+    }
+}
+
+private struct DetailRuleRow: View {
+    @Binding var rule: DetailRule
+    let remove: () -> Void
+
+    var body: some View {
+        LabeledContent(rule.subject.title) {
+            HStack {
+                Picker("Condition", selection: $rule.condition) {
+                    ForEach(DetailRule.Condition.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .fixedSize()
+                if rule.condition.needsText {
+                    TextField(rule.subject.title, text: $rule.text).textFieldStyle(.roundedBorder).frame(width: 180)
+                }
+                Button("Remove Rule", systemImage: "minus.circle", action: remove).labelStyle(.iconOnly).buttonStyle(.borderless)
+                    .help("Remove this rule")
+            }
+            .labelsHidden()
+        }
+    }
+}
+
+private extension DetailRule.Subject {
+    var title: String {
+        switch self {
+        case .detail(let field): field.title
+        case .notes: "Notes"
+        }
+    }
+}
+
+private extension DetailRule.Condition {
+    var title: String {
+        switch self {
+        case .contains: "contains"
+        case .excludes: "doesn\u{2019}t contain"
+        case .equals: "is"
+        case .isEmpty: "is empty"
+        case .isNotEmpty: "isn\u{2019}t empty"
+        }
     }
 }
 
