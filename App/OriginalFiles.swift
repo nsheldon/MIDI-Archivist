@@ -43,28 +43,45 @@ actor OriginalFiles {
         return nil
     }
 
-    /// Songs without a file that can be read.
-    func missing(from songs: [Song]) async -> Set<Song.ID> {
+    struct Search: Sendable {
+        struct Found: Sendable {
+            let file: URL
+            /// The file or folder that the app has the permission for.
+            let base: URL?
+        }
+
+        /// Songs without a file that can be read.
         var missing: Set<Song.ID> = []
+        /// The originals of songs that have no copy in the library.
+        var found: [Song.ID: Found] = [:]
+    }
+
+    /// Looks for the files of songs.
+    func search(for songs: [Song]) async -> Search {
+        var search = Search()
         var waiting: [Int64: [(id: Song.ID, location: Song.Location)]] = [:]
         for song in songs {
             if let copy = archive.file(of: song), Self.exists(copy) { continue }
-            missing.insert(song.id)
+            search.missing.insert(song.id)
             for location in song.locations {
                 if let access = location.accessID {
                     waiting[access, default: []].append((song.id, location))
                 } else if FileManager.default.isReadableFile(atPath: location.path) {
-                    missing.remove(song.id)
+                    search.found[song.id] = .init(file: URL(filePath: location.path), base: nil)
                 }
             }
         }
         for (accessID, files) in waiting {
             guard let access = try? await archive.access(accessID), let base = Self.resolve(access) else { continue }
             let isScoped = base.startAccessingSecurityScopedResource()
-            for file in files where Self.exists(access.file(at: file.location, from: base)) { missing.remove(file.id) }
+            for (id, location) in files {
+                let file = access.file(at: location, from: base)
+                if Self.exists(file) { search.found[id] = .init(file: file, base: base) }
+            }
             if isScoped { base.stopAccessingSecurityScopedResource() }
         }
-        return missing
+        search.missing.subtract(search.found.keys)
+        return search
     }
 
     func close() {

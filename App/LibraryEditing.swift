@@ -1,18 +1,5 @@
 import AppKit
-import CoreTransferable
 import MIDIArchivistCore
-import UniformTypeIdentifiers
-
-/// A song that is dragged from the list onto a column.
-struct SongDrag: Codable, Transferable {
-    let id: Song.ID
-
-    static var transferRepresentation: some TransferRepresentation { CodableRepresentation(contentType: .midiArchiveSong) }
-}
-
-extension UTType {
-    static let midiArchiveSong = UTType(exportedAs: "com.nathansheldon.midi-archivist.song")
-}
 
 /// Changes to the details and notes of songs.
 extension FileLibrary {
@@ -63,7 +50,7 @@ extension FileLibrary {
 
     /// Moves songs that were dropped on an item in a column. If one of them is selected, the whole selection moves.
     func move(_ dropped: [Song.ID], to choice: LibraryBrowser.Choice, in level: LibraryBrowser.Level) -> Bool {
-        guard let destination = browser.destination(choice, in: level) else { return false }
+        guard !dropped.isEmpty, let destination = browser.destination(choice, in: level) else { return false }
         commitEdits()
         let ids = selection.isDisjoint(with: dropped) ? dropped : Array(selection.union(dropped))
         change(ids, ids.count == 1 ? "Move File" : "Move Files", destination.move)

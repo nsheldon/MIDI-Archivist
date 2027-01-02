@@ -58,8 +58,8 @@ final class FileOpener {
                 _ = try await NSWorkspace.shared.open([file], withApplicationAt: location, configuration: .init())
             } catch where Self.isTypeRefused(error) {
                 problem = Problem(message: "\(app.name) doesn\u{2019}t say that it opens MIDI files, so macOS doesn\u{2019}t let "
-                    + "MIDI Archivist send it \u{201C}\(file.lastPathComponent)\u{201D}. You can show the file in the Finder and "
-                    + "drag it to \(app.name) from there, or choose another app in Settings.", file: file)
+                    + "MIDI Archivist send it \u{201C}\(file.lastPathComponent)\u{201D}. Try dragging it from the list to "
+                    + "\(app.name) instead, or choose another app in Settings.", file: file)
             } catch {
                 problem = Problem(message: "\u{201C}\(file.lastPathComponent)\u{201D} couldn\u{2019}t be opened in \(app.name). "
                     + error.localizedDescription, file: file)

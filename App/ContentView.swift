@@ -27,6 +27,8 @@ struct ContentView: View {
         .onChange(of: undoManager, initial: true) { library.undoManager = undoManager }
         .onChange(of: scenePhase) { if scenePhase == .active { library.findMissing() } }
         .dropDestination(for: URL.self) { urls, _ in
+            // Songs from the list are in the library already.
+            if !SongDrag.current.isEmpty { return false }
             let accepted = urls.filter(FileLibrary.canImport)
             library.importItems(accepted)
             return !accepted.isEmpty
@@ -106,9 +108,9 @@ struct ContentView: View {
         List(library.visibleSongs, selection: $library.selection) { song in
             SidebarRow(song: song, isMissing: library.missing.contains(song.id),
                        isPlaying: player.state.isPlaying && library.playedSong(player.song?.url) == song.id)
-                .draggable(SongDrag(id: song.id)) { Text(song.fileName) }
         }
         .listStyle(.sidebar)
+        .background { SongDragSource(library: library) }
         .contextMenu(forSelectionType: Song.ID.self) { ids in
             if let id = ids.first {
                 if ids.count == 1 {

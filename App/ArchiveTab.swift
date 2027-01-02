@@ -37,7 +37,12 @@ struct ArchiveTab: View {
                 row(.madeWith, prompt: "Sequencer software")
                 row(.version)
                 row(.source, prompt: "Where the file came from")
+                if songs.count == 1, songs[0].locations.count == 1 {
+                    LabeledContent("File created", value: Self.date(songs[0].locations[0].created))
+                    LabeledContent("File modified", value: Self.date(songs[0].locations[0].modified))
+                }
             }
+            if songs.count == 1, songs[0].locations.count > 1 { copies }
             Section("Organizing") {
                 row(.keywords, prompt: "Put commas between keywords", suggestions: library.keywords)
                 LabeledContent("Rating") {
@@ -48,7 +53,7 @@ struct ArchiveTab: View {
                 Toggle(sources: reviewSources, isOn: \.self) { Text("Needs review") }
                     .toggleStyle(.checkbox)
                 if songs.count == 1 {
-                    LabeledContent("Date added", value: songs[0].dateAdded.formatted(date: .long, time: .shortened))
+                    LabeledContent("Date added", value: Self.date(songs[0].dateAdded))
                     LabeledContent("Last played", value: songs[0].lastPlayed?.formatted(date: .long, time: .shortened) ?? "Never")
                 }
             }
@@ -59,6 +64,24 @@ struct ArchiveTab: View {
         .formStyle(.grouped)
         .onDisappear { library.commitEdits() }
     }
+
+    /// Exact copies of the song can have different dates. The oldest one comes first.
+    private var copies: some View {
+        Section("Dates of the Original Files") {
+            ForEach(songs[0].locations.sorted { $0.modified ?? .distantFuture < $1.modified ?? .distantFuture }) { copy in
+                LabeledContent {
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text("Created \(Self.date(copy.created))")
+                        Text("Modified \(Self.date(copy.modified))")
+                    }
+                } label: {
+                    Text(copy.path).truncationMode(.middle).lineLimit(2).help(copy.path)
+                }
+            }
+        }
+    }
+
+    private static func date(_ date: Date?) -> String { date?.formatted(date: .long, time: .shortened) ?? "Unknown" }
 
     private func row(_ field: DetailField, prompt: String = "", suggestions: [String] = []) -> some View {
         DetailRow(library: library, field: field, label: field.title, prompt: prompt, ids: ids, value: field.shared(by: songs),

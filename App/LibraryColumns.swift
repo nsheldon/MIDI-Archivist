@@ -93,15 +93,12 @@ struct LibraryColumns: View {
                 .frame(height: 24)
                 .contentShape(.rect)
                 .help(Self.label(item))
-                .dropDestination(for: SongDrag.self) { songs, _ in
-                    library.move(songs.map(\.id), to: item.choice, in: level)
-                } isTargeted: { isOver in
-                    let current = Target(level: level, choice: item.choice)
-                    if isOver { target = current } else if target == current { target = nil }
+                .onDrop(of: [.midiArchiveSong], isTargeted: isTarget(item, level)) { _ in
+                    library.move(SongDrag.current, to: item.choice, in: level)
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(isTarget(item, level) ? 0.35 : 0)))
+                .listRowBackground(RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(item.choice != .all && isTarget(item, level).wrappedValue ? 0.35 : 0)))
             }
             .contextMenu(forSelectionType: LibraryBrowser.Choice.self) { choices in
                 if let item = browser.items(level).first(where: { choices.contains($0.choice) }), case .named = item.choice {
@@ -117,8 +114,11 @@ struct LibraryColumns: View {
         }
     }
 
-    private func isTarget(_ item: LibraryBrowser.Item, _ level: LibraryBrowser.Level) -> Bool {
-        item.choice != .all && target == Target(level: level, choice: item.choice)
+    private func isTarget(_ item: LibraryBrowser.Item, _ level: LibraryBrowser.Level) -> Binding<Bool> {
+        let current = Target(level: level, choice: item.choice)
+        return Binding(get: { target == current }, set: { isOver in
+            if isOver { target = current } else if target == current { target = nil }
+        })
     }
 
     private func slideButton(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {

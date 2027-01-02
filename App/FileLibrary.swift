@@ -94,6 +94,10 @@ final class FileLibrary {
     private var matches: Set<Song.ID>?
     /// Selected songs that stay in the list although an edit made them stop matching the filter.
     private var kept: Set<Song.ID> = []
+    /// Where songs without a copy in the library are.
+    private var found: [Song.ID: OriginalFiles.Search.Found] = [:]
+    /// Originals, or folders with them, that stay readable for other apps.
+    @ObservationIgnored private var dragged: Set<URL> = []
     private var isStarted = false
     private var openTask: Task<Void, Never>?
     private var showTask: Task<Void, Never>?
@@ -172,6 +176,8 @@ final class FileLibrary {
         showTask?.cancel()
         undoManager?.removeAllActions(withTarget: self)
         await originals?.close()
+        dragged.forEach { $0.stopAccessingSecurityScopedResource() }
+        (found, dragged) = ([:], [])
         if archive != nil { url?.stopAccessingSecurityScopedResource() }
         (archive, originals, url, played) = (nil, nil, nil, nil)
         (selection, shown, missing, kept) = ([], nil, [], [])
@@ -339,9 +345,19 @@ final class FileLibrary {
         guard let originals else { return }
         let songs = songs
         Task {
-            let missing = await originals.missing(from: songs)
-            if originals === self.originals { self.missing = missing }
+            let search = await originals.search(for: songs)
+            if originals === self.originals { (missing, found) = (search.missing, search.found) }
         }
+    }
+
+    /// The file that another app gets when a song is dragged to it. This can't wait for a search, so it uses the last one.
+    func fileToDrag(_ song: Song) -> URL? {
+        let original = found[song.id]
+        // The other app gets its permission from this app, which keeps it until the library closes.
+        if let base = original?.base, !dragged.contains(base), base.startAccessingSecurityScopedResource() { dragged.insert(base) }
+        guard let file = original?.file ?? archive?.file(of: song),
+              FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) else { return nil }
+        return file
     }
 
     // MARK: Using songs
@@ -434,6 +450,7 @@ final class FileLibrary {
                 }
                 await reload()
                 missing.remove(song.id)
+                findMissing()
                 showSelection()
             } catch {
                 notice = Notice(title: "Can\u{2019}t Use File", message: error.localizedDescription)

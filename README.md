@@ -10,8 +10,9 @@ MIDI Archivist began as a Swift rewrite of [MIDI File Examiner](https://github.c
 - Import files or whole folders, with subfolders up to 6 levels deep, from File > Import or by dragging them onto the window. MIDI files that you open from the Finder are imported too.
 - Use folder names as genres, sub-genres and albums. For each genre, you choose whether the folders inside it are sub-genres or albums.
 - Browse by genre, sub-genre and album in columns above the file list, which scroll sideways as in the Finder. "None" in the Genre column shows the files that have no genre yet.
+- Drag files from the list to the Finder, which copies them, or to another app, which opens the file itself. This also works with apps that macOS doesn't let MIDI Archivist open files in.
 - Exact copies become one entry that remembers where every copy is, with its dates.
-- Write down details in the Archive tab: writers, performers, publisher, year, keywords, rating, the instruments a file needs and more, with formatted notes. The title, copyright and language come from the file until you change them.
+- Write down details in the Archive tab: writers, performers, publisher, year, keywords, rating, the instruments a file needs and more, with formatted notes. The title, copyright and language come from the file until you change them. It also shows when the original file, and each exact copy of it, was created and modified.
 - Rename, merge or delete keywords in the Keywords window (Window > Keywords), and show the files that have one.
 - Select several files to edit them together, or drag them onto a genre, sub-genre or album. Control-click one of those to rename it or merge it with another. The library's folders change to match, and Undo works for all of this.
 - Keep the files in the library, or turn off copying in Settings and only point to your own files. The app never changes your own files.
