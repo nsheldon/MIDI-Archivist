@@ -1,0 +1,35 @@
+import Foundation
+
+/// A song in the library.
+public struct Song: Sendable, Equatable, Identifiable {
+    /// A file outside the library that has, or had, the same contents.
+    public struct Location: Sendable, Equatable, Identifiable {
+        public let id: Int64
+        public let path: String
+        /// The saved permission to read it. See `Archive.bookmark(_:)`.
+        public let accessID: Int64?
+        public let created: Date?
+        public let modified: Date?
+        public let dateAdded: Date
+    }
+
+    public let id: Int64
+    /// The original name of the file.
+    public let fileName: String
+    public let byteCount: Int
+    public let dateAdded: Date
+    public let lastPlayed: Date?
+    /// Where the library's copy is, inside the package. Nil if the library only points to the original.
+    public let libraryPath: String?
+    public let facts: SongFacts
+    public let details: ArchiveDetails
+    /// The notes without their formatting.
+    public let notes: String
+    public let locations: [Location]
+
+    // The user's text if there is any, or else what the file says.
+    public var title: String { details.title ?? facts.title ?? "" }
+    public var copyright: String { details.copyright ?? facts.copyright ?? "" }
+    public var language: String { details.language ?? facts.languages.joined(separator: ", ") }
+    public var instruments: [String] { details.instruments ?? [facts.device].compactMap { $0 } }
+}

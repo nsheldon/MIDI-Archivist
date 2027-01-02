@@ -103,88 +103,69 @@ public struct FileFilter: Sendable, Equatable {
     // MARK: Matching
 
     /// The text rule looks in the file name too.
-    public func matches(_ analysis: FileAnalysis, fileName: String = "") -> Bool {
-        matchesSounds(analysis.sounds)
-            && warnings.allows(!analysis.warnings.isEmpty)
-            && karaoke.allows(analysis.karaoke != nil)
-            && matchesFile(analysis)
-            && matchesTiming(analysis.details)
-            && matchesEvents(analysis.statistics)
-            && matchesSysEx(analysis.details)
-            && matchesText(analysis, fileName)
+    public func matches(_ facts: SongFacts, fileName: String = "") -> Bool {
+        matchesSounds(facts)
+            && warnings.allows(facts.hasWarnings)
+            && karaoke.allows(facts.isKaraoke)
+            && matchesFile(facts)
+            && matchesTiming(facts)
+            && matchesEvents(facts)
+            && matchesSysEx(facts)
+            && matchesText(facts, fileName)
     }
 
-    private func matchesSounds(_ sounds: SoundAnalysis) -> Bool {
-        let standard = sounds.standard.flatMap { Standard(rawValue: $0.rawValue) } ?? .unknown
+    private func matchesSounds(_ facts: SongFacts) -> Bool {
+        let standard = facts.standard.flatMap { Standard(rawValue: $0.rawValue) } ?? .unknown
         if !standards.isEmpty && !standards.contains(standard) { return false }
-        switch sounds.requirement?.module {
-        case .soundCanvas(let module) where !soundCanvases.isEmpty && !soundCanvases.contains(module): return false
-        case .xg(let module) where !xgLevels.isEmpty && !xgLevels.contains(module.level): return false
-        default: return assumedStandard.allows(sounds.basis.isAssumed)
-        }
+        if let module = facts.soundCanvas, !soundCanvases.isEmpty, !soundCanvases.contains(module) { return false }
+        if let level = facts.xgLevel, !xgLevels.isEmpty, !xgLevels.contains(level) { return false }
+        return assumedStandard.allows(facts.isStandardAssumed)
     }
 
-    private func matchesFile(_ analysis: FileAnalysis) -> Bool {
-        let isSMPTE = if case .smpte = analysis.timing { true } else { false }
-        let tracks = analysis.details.tracks.count
-        return duration.contains(analysis.duration, analysis.duration)
-            && (formats.isEmpty || formats.contains(analysis.format))
-            && trackCount.contains(tracks, tracks)
-            && (usesSMPTETiming ?? isSMPTE) == isSMPTE
+    private func matchesFile(_ facts: SongFacts) -> Bool {
+        duration.contains(facts.duration, facts.duration)
+            && (formats.isEmpty || formats.contains(facts.format))
+            && trackCount.contains(facts.trackCount, facts.trackCount)
+            && (usesSMPTETiming ?? facts.isSMPTE) == facts.isSMPTE
     }
 
-    private func matchesTiming(_ details: SongDetails) -> Bool {
-        if let timeSignature, !details.timeSignatures.contains(where: {
-            $0.value.numerator == timeSignature.numerator && $0.value.denominator == timeSignature.denominator
+    private func matchesTiming(_ facts: SongFacts) -> Bool {
+        if let timeSignature, !facts.meters.contains(where: {
+            $0.numerator == timeSignature.numerator && $0.denominator == timeSignature.denominator
         }) { return false }
-        if !keys.isEmpty && !details.keySignatures.contains(where: { keys.contains($0.value.name) }) { return false }
-        guard tempo.isSet else { return true }
-        // Compare the tempos that the app shows, which have two decimal places.
-        let tempos = details.tempos.filter { $0.value > 0 }.map { (6_000_000_000 / Double($0.value)).rounded() / 100 }
-        return tempo.overlaps(tempos.min() ?? 120, tempos.max() ?? 120)
+        if !keys.isEmpty && keys.isDisjoint(with: facts.keys) { return false }
+        // A file that doesn't set a tempo plays at 120 BPM.
+        return tempo.overlaps(facts.tempo?.low ?? 120, facts.tempo?.high ?? 120)
     }
 
-    private func matchesEvents(_ statistics: EventStatistics) -> Bool {
-        func contains(_ bounds: Bounds<Int>, _ spread: KeyPath<EventStatistics.Channel, EventStatistics.Spread>) -> Bool {
+    private func matchesEvents(_ facts: SongFacts) -> Bool {
+        func contains(_ bounds: Bounds<Int>, _ range: SongFacts.Range<Int>?) -> Bool {
             guard bounds.isSet else { return true }
-            let spreads = statistics.channels.map { $0[keyPath: spread] }.filter { $0.count > 0 }
-            guard let low = spreads.map(\.minimum).min(), let high = spreads.map(\.maximum).max() else { return false }
-            return bounds.contains(low, high)
+            return range.map { bounds.contains($0.low, $0.high) } ?? false
         }
-        return contains(pitch, \.pitch) && contains(velocity, \.velocity)
-            && peakPolyphony.contains(statistics.peakPolyphony, statistics.peakPolyphony)
-            && controllers.allSatisfy { number in statistics.channels.contains { $0.controllers[number] != nil } }
-            && aftertouch.allows(statistics.totals.aftertouch > 0)
-            && polyAftertouch.allows(statistics.totals.polyAftertouch > 0)
+        return contains(pitch, facts.pitch) && contains(velocity, facts.velocity)
+            && peakPolyphony.contains(facts.peakPolyphony, facts.peakPolyphony)
+            && controllers.isSubset(of: facts.controllers)
+            && aftertouch.allows(facts.hasAftertouch)
+            && polyAftertouch.allows(facts.hasPolyAftertouch)
     }
 
-    private func matchesSysEx(_ details: SongDetails) -> Bool {
+    private func matchesSysEx(_ facts: SongFacts) -> Bool {
         guard let first = sysEx.first else { return true }
-        return details.sysEx.contains { event in
-            let message = [0xF0] + event.value + [0xF7]
+        return facts.sysEx.contains { data in
+            let message = [0xF0] + data + [0xF7]
             return message.indices.dropLast(sysEx.count - 1).contains {
                 message[$0] == first && message[$0...].starts(with: sysEx)
             }
         }
     }
 
-    private func matchesText(_ analysis: FileAnalysis, _ fileName: String) -> Bool {
+    private func matchesText(_ facts: SongFacts, _ fileName: String) -> Bool {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        func isFound(in string: String?) -> Bool { string?.range(of: text, options: .caseInsensitive) != nil }
-        let details = analysis.details
+        func isFound(in string: String) -> Bool { string.range(of: text, options: .caseInsensitive) != nil }
         // Without a dot, leave out the extension, or "mid" would find every file.
         let name = text.contains(".") ? fileName : (fileName as NSString).deletingPathExtension
-        return text.isEmpty
-            || isFound(in: name)
-            || isFound(in: details.copyright)
-            || details.tracks.contains { track in
-                isFound(in: track.name) || (track.instruments + track.programNames + track.devices).contains(where: isFound)
-            }
-            || details.texts.contains { isFound(in: $0.value.text) }
-            // Words can be split between events, so search the assembled lyrics too.
-            || details.lyrics.contains { isFound(in: $0.value) }
-            || isFound(in: analysis.lyrics?.text)
-            || Set(analysis.sounds.programs.compactMap(\.name?.text)).contains(where: isFound)
+        return text.isEmpty || isFound(in: name) || facts.texts.contains(where: isFound)
     }
 
     // MARK: Reading typed values

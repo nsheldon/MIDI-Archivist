@@ -8,6 +8,7 @@ final class FileLibrary {
     struct LoadedFile: Sendable {
         let name: String
         let analysis: FileAnalysis
+        let facts: SongFacts
         let byteCount: Int64
     }
 
@@ -84,7 +85,7 @@ final class FileLibrary {
     /// Files that are still loading or can't be opened always stay visible.
     private func isHidden(_ id: Row.ID) -> Bool {
         guard case .loaded(let file) = states[id] else { return false }
-        return !filter.matches(file.analysis, fileName: file.name)
+        return !filter.matches(file.facts, fileName: file.name)
     }
 
     static func canOpen(_ url: URL) -> Bool {
@@ -206,7 +207,7 @@ final class FileLibrary {
         do {
             let analysis = FileAnalysis(try MIDIFile(contentsOf: url))
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            return .loaded(LoadedFile(name: url.lastPathComponent, analysis: analysis, byteCount: Int64(size)))
+            return .loaded(LoadedFile(name: url.lastPathComponent, analysis: analysis, facts: SongFacts(analysis), byteCount: Int64(size)))
         } catch {
             return .failed(error.localizedDescription)
         }

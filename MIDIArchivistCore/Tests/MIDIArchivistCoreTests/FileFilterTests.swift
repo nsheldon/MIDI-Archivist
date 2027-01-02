@@ -21,7 +21,7 @@ private let xgOn = MIDIEvent.Kind.sysEx([0x43, 0x10, 0x4C, 0x00, 0x00, 0x7E, 0x0
 private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> Void) -> Bool {
     var filter = FileFilter()
     change(&filter)
-    return filter.matches(analysis)
+    return filter.matches(SongFacts(analysis))
 }
 
 @Suite struct FileFilterTests {
@@ -32,7 +32,7 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
     private let unknown = analysis([])
 
     @Test func emptyFilterMatchesEverything() {
-        for file in [gm, gs, xg, assumed, unknown] { #expect(FileFilter().matches(file)) }
+        for file in [gm, gs, xg, assumed, unknown] { #expect(FileFilter().matches(SongFacts(file))) }
         #expect(!FileFilter().isActive)
     }
 
@@ -85,7 +85,7 @@ private func matches(_ analysis: FileAnalysis, _ change: (inout FileFilter) -> V
         func matches(_ text: String, _ name: String) -> Bool {
             var filter = FileFilter()
             filter.text = text
-            return filter.matches(gm, fileName: name)
+            return filter.matches(SongFacts(gm), fileName: name)
         }
         #expect(matches("funk", "FUNKHARD.MID"))
         #expect(matches("funkhard.mid", "FUNKHARD.MID"))

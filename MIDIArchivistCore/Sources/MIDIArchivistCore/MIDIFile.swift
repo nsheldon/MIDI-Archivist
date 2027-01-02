@@ -79,7 +79,7 @@ public struct MIDIFile: Sendable, Equatable {
         }
     }
 
-    private static func checkSize(_ size: Int) throws {
+    static func checkSize(_ size: Int) throws {
         if size > maximumFileSize { throw MIDIFileError.tooLarge(bytes: size) }
     }
 }
